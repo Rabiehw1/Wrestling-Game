@@ -1,5 +1,6 @@
 N64_INST ?= /opt/libdragon
 BUILD_DIR := build
+N64_ROM_ELFCOMPRESS ?= 0
 include $(N64_INST)/include/n64.mk
 
 all: wrestling-game.z64
