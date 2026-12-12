@@ -50,6 +50,10 @@ static void arena(void)
     box(-6.3f,-0.94f,-5.0f,12.6f,0.14f,11.0f,RGBA32(48,43,51,255));
     box(-3.4f,-0.78f,-3.4f,6.8f,0.72f,6.8f,RGBA32(43,56,82,255));
     box(-3.45f,-0.09f,-3.45f,6.9f,0.09f,6.9f,RGBA32(151,175,197,255));
+}
+
+static void posts_and_ropes(void)
+{
     for (int iz=-1; iz<=1; iz+=2)
         for (int ix=-1; ix<=1; ix+=2) {
             const float x=ix*3.33f-0.08f, z=iz*3.33f-0.08f;
@@ -123,22 +127,29 @@ static int farther(const void *a, const void *b)
     return (first < second) - (first > second);
 }
 
-static void render(const Match *match)
+static void draw_triangles(void)
 {
-    count=0;
-    arena();
-    wrestler(&match->wrestler[0],0);
-    wrestler(&match->wrestler[1],1);
     qsort(triangles,count,sizeof *triangles,farther);
-    rdpq_attach(display_get(),NULL);
-    rdpq_clear(RGBA32(20,22,35,255));
-    rdpq_set_mode_standard();
-    rdpq_mode_combiner(RDPQ_COMBINER_FLAT);
     for(size_t i=0;i<count;++i) {
         const Triangle *t=&triangles[i];
         rdpq_set_prim_color(t->color);
         rdpq_triangle(&TRIFMT_FILL,t->point[0],t->point[1],t->point[2]);
     }
+    count=0;
+}
+
+static void render(const Match *match)
+{
+    rdpq_attach(display_get(),NULL);
+    rdpq_clear(RGBA32(20,22,35,255));
+    rdpq_set_mode_standard();
+    rdpq_mode_combiner(RDPQ_COMBINER_FLAT);
+    arena();
+    draw_triangles();
+    posts_and_ropes();
+    wrestler(&match->wrestler[0],0);
+    wrestler(&match->wrestler[1],1);
+    draw_triangles();
     rdpq_set_mode_fill(RGBA32(51,55,68,255));
     rdpq_fill_rectangle(12,13,114,21);
     rdpq_fill_rectangle(206,13,308,21);
