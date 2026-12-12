@@ -37,7 +37,7 @@ static V3 joint(V3 root, V3 *tip, V3 hint, float upper, float lower)
 static float fall_amount(const Wrestler *w, FighterAction action)
 {
     if (action==PINNED) return 1;
-    if (action!=IN_RING || w->recovery==0) return 0;
+    if (action!=IN_RING || w->recovery==0 || w->recoil) return 0;
     if (w->recovery>43) return ease((63-w->recovery)/13.0f);
     return ease((w->recovery-11)/19.0f);
 }
@@ -235,11 +235,11 @@ static RelampagoClip relampago_action(const Wrestler *w, FighterDirection d, flo
     }
     if (d.action==IN_RING) {
         if (w->swing && w->move==STRIKE_MOVE) {
-            *phase=(16-w->swing)/16.0f;
+            *phase=(RELAMPAGO_JAB_TICKS-w->swing)/(float)RELAMPAGO_JAB_TICKS;
             return RELAMPAGO_JAB;
         }
-        if (w->recovery && w->recovery<=13 && w->energy>0) {
-            *phase=(13-w->recovery)/13.0f;
+        if (w->recoil) {
+            *phase=(RELAMPAGO_RECOIL_TICKS-w->recoil)/(float)RELAMPAGO_RECOIL_TICKS;
             return RELAMPAGO_RECOIL;
         }
         if (!w->recovery && w->walk<.07f) {

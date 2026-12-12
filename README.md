@@ -43,3 +43,5 @@ Atlas was a kiln foreman before he wrestled professionally. When the shuttered p
 Relampago grew up running lights at a neighborhood ring. An empty card gave him his first match. He designed his red-and-gold mask after the ring's old marquee and kept the colors when he joined Breakwater.
 
 **Flash of Lightning.** Gold sparks and lightning frame the ramp. Relampago steps through the ropes and raises both hands as the arena lights come up.
+
+Relampago uses the supplied jab animation on every swing. The jab lands at extension if the opponent is in reach. A clean strike against him plays the supplied recoil, and movement or a new move takes over as soon as he can act.

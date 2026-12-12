@@ -1,6 +1,8 @@
 #include "match.h"
 #include <math.h>
 
+enum { JAB_CONTACT_TICK = 25 };
+
 static float clamp(float value, float low, float high)
 {
     return fmaxf(low, fminf(value, high));
@@ -14,9 +16,28 @@ void match_reset(Match *match)
     };
 }
 
+static void restart_match(Match *match)
+{
+    const bool authored[] = {match->wrestler[0].authored_motion, match->wrestler[1].authored_motion};
+    match_reset(match);
+    for (int i=0; i<FIGHTERS; ++i) match->wrestler[i].authored_motion = authored[i];
+}
+
+static void hit(Wrestler *target, bool grapple)
+{
+    target->energy = (int)clamp(target->energy - (grapple ? 20 : 9), 0, 100);
+    const bool down = grapple || !target->energy;
+    target->recovery = down ? 62 : 13;
+    target->recoil = !down && target->authored_motion ? RELAMPAGO_RECOIL_TICKS : 0;
+    if (target->authored_motion && target->move == STRIKE_MOVE) {
+        target->swing = 0;
+        target->move = NO_MOVE;
+    }
+}
+
 void match_update(Match *match, const Input input[FIGHTERS])
 {
-    if (input[0].reset || input[1].reset) { match_reset(match); return; }
+    if (input[0].reset || input[1].reset) { restart_match(match); return; }
     if (match->winner >= 0) return;
     ++match->frames;
     if (match->pinning >= 0) {
@@ -32,10 +53,12 @@ void match_update(Match *match, const Input input[FIGHTERS])
     for (int i = 0; i < FIGHTERS; ++i) {
         Wrestler *w = &match->wrestler[i];
         if (w->swing && --w->swing == 0) w->move = NO_MOVE;
+        if (w->recoil) --w->recoil;
         w->walk *= .78f;
         if (w->recovery) { --w->recovery; continue; }
         const float speed = hypotf(input[i].x,input[i].z);
         if (speed > 0.12f) {
+            w->recoil = 0;
             w->x = clamp(w->x + input[i].x * 0.047f / fmaxf(1,speed), -2.8f, 2.8f);
             w->z = clamp(w->z + input[i].z * 0.047f / fmaxf(1,speed), -2.8f, 2.8f);
             w->step += speed * 0.2f;
@@ -46,7 +69,7 @@ void match_update(Match *match, const Input input[FIGHTERS])
     Wrestler *a = &match->wrestler[0], *b = &match->wrestler[1];
     const float dx = b->x-a->x, dz = b->z-a->z;
     const float distance = hypotf(dx,dz);
-    if (distance > 1.22f) return;
+    const bool in_range = distance <= 1.22f;
     if (distance > 0.001f && distance < 0.67f) {
         const float separation = (0.67f-distance) * 0.5f / distance;
         a->x = clamp(a->x-dx*separation,-2.8f,2.8f); a->z = clamp(a->z-dz*separation,-2.8f,2.8f);
@@ -54,18 +77,26 @@ void match_update(Match *match, const Input input[FIGHTERS])
     }
     for (int i = 0; i < FIGHTERS; ++i) {
         Wrestler *w = &match->wrestler[i], *opponent = &match->wrestler[1-i];
-        if (w->recovery || w->swing) continue;
-        if (input[i].pin && opponent->recovery > 20) {
+        if (w->recovery) continue;
+        if (w->swing) {
+            // The imported jab reaches full extension about halfway through its clip.
+            if (w->authored_motion && w->move == STRIKE_MOVE &&
+                w->swing == RELAMPAGO_JAB_TICKS-JAB_CONTACT_TICK && in_range) {
+                const float toward = (i == 0 ? 1 : -1) * (dx*cosf(w->angle) + dz*sinf(w->angle));
+                if (toward >= .6f*distance) hit(opponent,false);
+            }
+            continue;
+        }
+        if (in_range && input[i].pin && opponent->recovery > 20) {
             match->pinning = i; match->pin_frames = 0;
             return;
         }
-        if (!input[i].strike && !input[i].grapple) continue;
         const bool grapple = input[i].grapple && distance < 0.95f;
-        if (input[i].grapple && !input[i].strike && !grapple) continue;
-        w->angle = atan2f(opponent->z-w->z, opponent->x-w->x);
-        w->swing = grapple ? 28 : 16;
+        if (!grapple && (!input[i].strike || (!in_range && !w->authored_motion))) continue;
+        if (in_range) w->angle = atan2f(opponent->z-w->z, opponent->x-w->x);
         w->move = grapple ? GRAPPLE_MOVE : STRIKE_MOVE;
-        opponent->energy = (int)clamp(opponent->energy - (grapple ? 20 : 9), 0, 100);
-        opponent->recovery = grapple || !opponent->energy ? 62 : 13;
+        w->swing = grapple ? 28 : w->authored_motion ? RELAMPAGO_JAB_TICKS : 16;
+        w->recoil = 0;
+        if (grapple || !w->authored_motion) hit(opponent,grapple);
     }
 }

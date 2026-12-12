@@ -315,6 +315,8 @@ static void render_match(const Match *match,Show *show,uint64_t now)
 static void begin_match(Show *show,Match *match)
 {
     match_reset(match);
+    for (int i=0; i<FIGHTERS; ++i)
+        match->wrestler[i].authored_motion=show->lineup[i]==RELAMPAGO_MODEL;
     show->segment=MATCH;
     show->bio=false;
     show->next_tick=get_ticks_us();
