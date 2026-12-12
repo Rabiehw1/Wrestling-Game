@@ -333,7 +333,7 @@ typedef struct {
     uint16_t s, t;
 } ImportedVertex;
 
-typedef struct { uint16_t a, b, c; } ImportedFace;
+typedef SceneFace ImportedFace;
 typedef struct {
     BodyBone bone;
     BodyPaint paint;
@@ -344,6 +344,7 @@ typedef struct {
 
 #include "assets/relampago_body.inc"
 #include "assets/match_body.inc"
+_Static_assert((int)MAX_IMPORTED_VERTICES<=SCENE_MESH_VERTICES, "Imported parts must fit the scene batch");
 
 typedef struct { Frame geometry; V3 key, fill; } BodyBinding;
 typedef struct { Material surface; color_t tint; } BodyCoating;
@@ -419,12 +420,7 @@ static void draw_body_chunk(const ImportedChunk *mesh, const BodyBinding *pose, 
         const float lit=.63f+.39f*fmaxf(0,vdot(normal,pose->key))+.18f*fmaxf(0,vdot(normal,pose->fill));
         vertices[i]=(SceneVertex){point(&pose->geometry,local),baked->s/255.0f,baked->t/255.0f,lit};
     }
-    for (int i=0; i<mesh->face_count; ++i) {
-        const ImportedFace face=mesh->faces[i];
-        const SceneVertex *a=&vertices[face.a], *b=&vertices[face.b], *c=&vertices[face.c];
-        const V3 normal=vcross(vsub(b->position,a->position),vsub(c->position,a->position));
-        if (scene_visible(normal,a->position)) scene_triangle(a,b,c,paint.surface,paint.tint);
-    }
+    scene_indexed(vertices,mesh->vertex_count,mesh->faces,mesh->face_count,paint.surface,paint.tint);
 }
 
 static void imported_body(FighterModel model, const Appearance *a, const Frame *upper,
@@ -476,7 +472,7 @@ typedef struct {
     uint8_t bone;
 } RigVertex;
 
-typedef struct { uint16_t a, b, c; } RigTriangle;
+typedef SceneFace RigTriangle;
 typedef struct {
     const RigVertex *vertices;
     const RigTriangle *faces;
@@ -490,6 +486,7 @@ typedef struct {
 
 #include "assets/relampago_rig.inc"
 #include "assets/match_relampago.inc"
+_Static_assert((int)RIG_MAX_VERTICES<=SCENE_MESH_VERTICES, "Relampago parts must fit the scene batch");
 
 static const float rig_unit=1/4096.0f;
 
@@ -597,11 +594,6 @@ void relampago_mesh_draw(V3 origin,float heading,const FighterPose *pose,Relampa
             const float shade=.63f+.39f*fmaxf(0,vdot(normal,joint->key))+.18f*fmaxf(0,vdot(normal,joint->fill));
             vertices[i]=(SceneVertex){point(&joint->geometry,model),0,0,shade};
         }
-        for (int i=0; i<group->face_count; ++i) {
-            const RigTriangle f=group->faces[i];
-            const SceneVertex *a=&vertices[f.a], *b=&vertices[f.b], *c=&vertices[f.c];
-            const V3 normal=vcross(vsub(b->position,a->position),vsub(c->position,a->position));
-            if (scene_visible(normal,a->position)) scene_triangle(a,b,c,SOLID,group->color);
-        }
+        scene_indexed(vertices,group->vertex_count,group->faces,group->face_count,SOLID,group->color);
     }
 }

@@ -160,15 +160,34 @@ void scene_face(V3 a,V3 b,V3 c,color_t color)
     emit(points,3,SOLID,color);
 }
 
-void scene_triangle(const SceneVertex *a, const SceneVertex *b, const SceneVertex *c,
-                    Material material, color_t tint)
+void scene_indexed(const SceneVertex *vertices, int vertex_count, const SceneFace *faces,
+                   int face_count, Material material, color_t tint)
 {
-    const ViewVertex points[]={
-        view(a->position,a->u,a->v,a->light),
-        view(b->position,b->u,b->v,b->light),
-        view(c->position,c->u,c->v,c->light),
-    };
-    emit(points,3,material,tint);
+    typedef struct { ViewVertex view; ProjectedVertex projection; } IndexedVertex;
+    // Mesh parts share vertices. Keep the view transform for near-plane clipping
+    // and project each vertex once for all of its visible faces.
+    static IndexedVertex cached[SCENE_MESH_VERTICES];
+    assert(vertex_count<=SCENE_MESH_VERTICES);
+    const float max_s=material==SOLID?0:materials[material]->width-1;
+    const float max_t=material==SOLID?0:materials[material]->height-1;
+    for (int i=0;i<vertex_count;++i) {
+        const SceneVertex *v=&vertices[i];
+        cached[i].view=view(v->position,v->u,v->v,v->light);
+        if (cached[i].view.z>=near_clip)
+            cached[i].projection=project(cached[i].view,max_s,max_t);
+    }
+    for (int i=0;i<face_count;++i) {
+        const SceneFace f=faces[i];
+        const V3 a=vertices[f.a].position, b=vertices[f.b].position, c=vertices[f.c].position;
+        if (vdot(vcross(vsub(b,a),vsub(c,a)),vsub(cam_eye,a))<=0) continue;
+        const IndexedVertex *av=&cached[f.a], *bv=&cached[f.b], *cv=&cached[f.c];
+        if (av->view.z>=near_clip && bv->view.z>=near_clip && cv->view.z>=near_clip) {
+            submit(&av->projection,&bv->projection,&cv->projection,material,tint);
+        } else {
+            const ViewVertex clipped[]={av->view,bv->view,cv->view};
+            emit(clipped,3,material,tint);
+        }
+    }
 }
 
 void scene_quad_lit(V3 a,V3 b,V3 c,V3 d,Material material,color_t tint,

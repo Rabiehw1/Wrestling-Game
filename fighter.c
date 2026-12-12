@@ -37,9 +37,8 @@ static V3 joint(V3 root, V3 *tip, V3 hint, float upper, float lower)
 static float fall_amount(const Wrestler *w, FighterAction action)
 {
     if (action==PINNED) return 1;
-    if (action!=IN_RING || w->recovery==0 || w->recoil) return 0;
-    if (w->recovery>43) return ease((63-w->recovery)/13.0f);
-    return ease((w->recovery-11)/19.0f);
+    if (action!=IN_RING || !w->down) return 0;
+    return ease(fminf((w->down_duration-w->down)/10.0f,w->down/18.0f));
 }
 
 static Targets neutral_targets(const Wrestler *w, FighterDirection direction, int side)
@@ -48,26 +47,90 @@ static Targets neutral_targets(const Wrestler *w, FighterDirection direction, in
     const float walking=entrance?1:w->walk;
     const float step=sinf(w->step)*side*walking;
     const float swing=cosf(w->step)*side*walking;
-    const float foot=clampf(swing,0,1)*.127f;
+    const float leg_wear=direction.action==IN_RING?w->wear[LEGS]/(float)WEAR_LIMIT:0;
+    const float arm_wear=direction.action==IN_RING?w->wear[ARMS]/(float)WEAR_LIMIT:0;
+    const float stride=side>0?1-.58f*leg_wear:1;
+    const float foot=clampf(swing,0,1)*.127f*stride;
     const float breath=sinf(direction.time*4.1f+side*.44f)*.012f;
     return (Targets){
         .wrist=entrance?v3(.137f-step*.152f,1.04f+breath,side*.358f)
-                        :v3(.309f-step*.081f,1.19f+breath-side*.034f,side*.305f),
+                        :v3(.309f-step*.081f,1.19f+breath-side*.034f-(side>0?.24f*arm_wear:0),side*.305f),
         .elbow_hint=v3(-.050f,1.118f,side*.509f),
-        .ankle=v3(side*.122f+step*.216f,.145f+foot,side*.225f),
-        .knee_hint=v3(.360f+step*.102f,.503f,side*.216f),
+        .ankle=v3(side*.122f+step*.216f*stride,.145f+foot,side*.225f),
+        .knee_hint=v3(.360f+step*.102f*stride,.503f,side*.216f),
         .toe_angle=foot*(step>=0?.73f:-.79f),
     };
 }
 
 static float hit_progress(const Wrestler *w)
 {
-    const float frames = w->move==GRAPPLE_MOVE?28:16;
-    const float progress = clampf(1-w->swing/frames,0,1);
-    return progress<.26f?ease(progress/.26f):ease((1-progress)/.74f);
+    if (w->move==NO_MOVE) return 0;
+    const MoveTiming ticks=moves[w->move].timing;
+    if (!ticks.contact) return ease(1-w->age/(float)ticks.duration);
+    if (w->age<=ticks.contact) return .12f+.88f*ease(w->age/(float)ticks.contact);
+    return ease((ticks.duration-w->age)/(float)(ticks.duration-ticks.contact));
 }
 
-static Targets targets(const Wrestler *w, FighterDirection d, int side)
+static Targets attack_targets(Targets t, const Wrestler *w, int side, float hit)
+{
+    if (w->move==NO_MOVE && !w->charge) return t;
+    const MoveAnimation anim=w->charge?ANIM_REACH:moves[w->move].animation;
+    V3 hand=v3(.619f,1.415f,side*.214f), elbow=v3(.238f,1.324f,side*.465f);
+    switch (anim) {
+    case ANIM_JAB:
+    case ANIM_AUTHORED_JAB:
+        if (side<0) return t;
+        break;
+    case ANIM_ELBOW:
+        if (side<0) return t;
+        hand=v3(.432f,1.50f,-.18f);
+        elbow=v3(.48f,1.42f,.04f);
+        break;
+    case ANIM_REACH:
+        if (w->charge) hit=.62f+.25f*w->charge/match_hold_ticks(w);
+        hand=v3(.50f,1.31f,side*.33f);
+        break;
+    case ANIM_ARM:
+        hand=v3(.55f,1.19f,side*.31f+.16f);
+        elbow=v3(.20f,1.30f,side*.53f);
+        break;
+    case ANIM_SWEEP:
+        hand=v3(.46f,1.06f,side*.28f);
+        if (side>0) {
+            t.ankle=vadd(t.ankle,v3(.42f*hit,.11f*hit,-.28f*hit));
+            t.toe_angle=-.45f*hit;
+        }
+        break;
+    case ANIM_SNAP:
+        hand=v3(.53f,1.14f,side*.27f);
+        break;
+    case ANIM_SLAM:
+    case ANIM_FURNACE: {
+        const float windup=w->age/(float)moves[w->move].timing.contact;
+        const float lift=windup<1?sinf(windup*pi)*.62f:0;
+        hand=v3(.51f,1.08f+lift,side*.40f);
+        elbow=v3(.24f,1.10f+lift,side*.62f);
+        break;
+    }
+    case ANIM_BREAKER:
+        hand=side>0?v3(.56f,1.54f,-.24f):v3(.21f,1.21f,-.4f);
+        elbow=v3(.39f,1.53f,side*.44f);
+        break;
+    case ANIM_LIGHTNING:
+        hand=v3(.20f,1.26f,side*.28f);
+        t.ankle.x+=side*.18f*hit;
+        break;
+    case ANIM_COUNTER:
+        hand=v3(.43f,1.50f,-side*.18f);
+        elbow=v3(.27f,1.45f,side*.40f);
+        break;
+    }
+    t.wrist=vmix(t.wrist,hand,hit);
+    t.elbow_hint=vmix(t.elbow_hint,elbow,hit);
+    return t;
+}
+
+static Targets targets(const Wrestler *w, FighterDirection d, int side, float hit)
 {
     Targets t=neutral_targets(w,d,side);
     switch (d.action) {
@@ -109,6 +172,7 @@ static Targets targets(const Wrestler *w, FighterDirection d, int side)
         t.elbow_hint=vmix(t.elbow_hint,v3(.126f,1.18f,side*.614f),wrap);
         t.wrist=vmix(t.wrist,v3(offense?.567f:.459f,1.332f+side*.079f,side*.241f),wrap);
         t.ankle.x+=side*.061f;
+        if (offense) t=attack_targets(t,w,side,hit);
         break;
     }
     case PIN_COVER:
@@ -124,13 +188,9 @@ static Targets targets(const Wrestler *w, FighterDirection d, int side)
         t.ankle=v3(-.021f,.166f,side*.283f);
         break;
     case IN_RING:
-        if (w->swing>0 && (w->move==GRAPPLE_MOVE || side==1)) {
-            const float hit=hit_progress(w);
-            t.wrist=vmix(t.wrist,v3(.619f,1.415f,side*.214f),hit);
-            t.elbow_hint=vmix(t.elbow_hint,v3(.238f,1.324f,side*.465f),hit);
-        } else if (w->recovery>0) {
+        if (w->move!=NO_MOVE || w->charge) t=attack_targets(t,w,side,hit);
+        else if (w->stagger || w->down)
             t.wrist=vmix(t.wrist,v3(.062f,1.123f,side*.543f),.72f);
-        }
         break;
     }
     return t;
@@ -139,6 +199,7 @@ static Targets targets(const Wrestler *w, FighterDirection d, int side)
 static FighterPose build_pose(const Wrestler *w, FighterDirection d, bool atlas)
 {
     const float stride=w->walk*sinf(w->step);
+    const float hit=hit_progress(w);
     FighterPose pose={
         .lean=.072f+.09f*w->walk,
         .twist=.11f*stride,
@@ -166,22 +227,37 @@ static FighterPose build_pose(const Wrestler *w, FighterDirection d, bool atlas)
         pose.lean=.14f+.13f*d.phase;
         pose.pelvis_drop=.066f*d.phase;
         pose.twist=(d.action==CLINCH_ATTACK?.08f:-.16f)*d.phase;
+        if (d.action==CLINCH_ATTACK && w->move!=NO_MOVE) {
+            pose.lean+=.24f*hit;
+            pose.twist-=.39f*hit;
+        }
         break;
     case PIN_COVER:
         pose.lean=1.04f;
         pose.pelvis_drop=.425f;
         pose.head_turn=.20f;
         break;
-    case IN_RING:
-        if (w->swing>0) {
-            const float hit=hit_progress(w);
-            pose.lean+=.15f*hit;
+    case IN_RING: {
+        const MoveAnimation anim=moves[w->move].animation;
+        pose.pelvis_drop+=fmaxf(0,stride)*w->wear[LEGS]*.0010f;
+        if (w->move!=NO_MOVE) {
+            pose.lean+=.18f*hit;
             pose.twist-=.34f*hit;
             pose.head_turn=.17f*hit;
-        } else if (w->recovery>0) {
-            pose.lean=-.27f*ease(w->recovery/10.0f);
+            if (anim==ANIM_BREAKER) pose.twist-=.74f*hit;
+            if (anim==ANIM_FURNACE || anim==ANIM_LIGHTNING) {
+                pose.pelvis_drop+=.19f*hit;
+                pose.lean+=.26f*hit;
+            }
+            if (anim==ANIM_COUNTER) pose.lean-=.42f*hit;
+        } else if (w->charge) {
+            pose.lean+=.19f;
+            pose.pelvis_drop+=.055f;
+        } else if (w->stagger || w->down) {
+            pose.lean=-.27f*ease((w->stagger+w->down)/10.0f);
         }
         break;
+    }
     case WALK_ON:
     case PINNED:
     case SHOWBOAT:
@@ -195,7 +271,7 @@ static FighterPose build_pose(const Wrestler *w, FighterDirection d, bool atlas)
     const float reach=atlas?1.031f:1;
     for (int i=0;i<2;++i) {
         const int side=2*i-1;
-        const Targets t=targets(w,d,side);
+        const Targets t=targets(w,d,side,hit);
         FighterSide *limb=&pose.sides[i];
         limb->shoulder=v3(-.012f,1.405f,side*.337f);
         limb->wrist=t.wrist;
@@ -230,30 +306,32 @@ static RelampagoClip relampago_action(const Wrestler *w, FighterDirection d, flo
         *phase=d.phase;
         return RELAMPAGO_VICTORY;
     }
-    if (d.action==CLINCH_ATTACK || (d.action==IN_RING && w->swing && w->move==GRAPPLE_MOVE)) {
-        *phase=(28-w->swing)/28.0f;
+    const Move *move=&moves[w->move];
+    if (d.action==CLINCH_ATTACK && move->animation==ANIM_SNAP) {
+        *phase=w->age/(float)move->timing.duration;
         return RELAMPAGO_CLINCH;
     }
-    if (d.action==IN_RING) {
-        if (w->swing && w->move==STRIKE_MOVE) {
-            const float elapsed=RELAMPAGO_JAB_TICKS-w->swing;
-            const float apex=.52f;
-            // Reach the supplied clip's fist extension at the match's hit tick.
-            if (elapsed<=RELAMPAGO_JAB_CONTACT_TICK)
-                *phase=apex*elapsed/RELAMPAGO_JAB_CONTACT_TICK;
-            else
-                *phase=apex+(1-apex)*(elapsed-RELAMPAGO_JAB_CONTACT_TICK)/
-                            (RELAMPAGO_JAB_TICKS-RELAMPAGO_JAB_CONTACT_TICK);
-            return RELAMPAGO_JAB;
-        }
-        if (w->recoil) {
-            *phase=(RELAMPAGO_RECOIL_TICKS-w->recoil)/(float)RELAMPAGO_RECOIL_TICKS;
-            return RELAMPAGO_RECOIL;
-        }
-        if (!w->recovery && w->walk<.07f) {
-            *phase=fmodf(d.time,2.29f)/2.29f;
-            return RELAMPAGO_GUARD;
-        }
+    if (d.action!=IN_RING) return RELAMPAGO_PROCEDURAL;
+    if (w->move==FLASH_JAB || w->move==LIGHTNING_JAB) {
+        const int start=w->move==LIGHTNING_JAB?move->timing.contact-9:0;
+        if (w->age<start) return RELAMPAGO_PROCEDURAL;
+        const float apex=.52f;
+        // Put the supplied Jab clip at full fist extension on the contact tick.
+        if (w->age<=move->timing.contact)
+            *phase=apex*(w->age-start)/(move->timing.contact-start);
+        else
+            *phase=apex+(1-apex)*(w->age-move->timing.contact)/
+                        (move->timing.duration-move->timing.contact);
+        return RELAMPAGO_JAB;
+    }
+    if (w->recoil) {
+        *phase=clampf(1-w->recoil/42.0f,0,1);
+        return RELAMPAGO_RECOIL;
+    }
+    if (!w->down && !w->stagger && !w->charge && w->move==NO_MOVE &&
+        w->walk<.07f && w->wear[ARMS]<20 && w->wear[LEGS]<20) {
+        *phase=fmodf(d.time,2.29f)/2.29f;
+        return RELAMPAGO_GUARD;
     }
     return RELAMPAGO_PROCEDURAL;
 }

@@ -4,17 +4,18 @@
 #include "arena.h"
 #include "fighter.h"
 #include "match.h"
+#include "opponent.h"
 #include "roster.h"
 #include "scene.h"
 #include "sound.h"
 
 enum { DISPLAY_FONT = 1, OPENING_MS = 3900, ENTRANCE_MS = 10300 };
-enum { MATCH_STEP_US = 16667, MAX_CATCH_UP_STEPS = 16, CONTROLLER_SAMPLES = 32 };
+enum { MATCH_STEP_US = (1000000 + MATCH_HZ/2)/MATCH_HZ, MAX_CATCH_UP_STEPS = 16, CONTROLLER_SAMPLES = 32 };
 
 typedef struct {
     uint64_t time;
     joypad_inputs_t held[FIGHTERS];
-    joypad_buttons_t pressed[FIGHTERS];
+    joypad_buttons_t pressed[FIGHTERS], released[FIGHTERS];
 } ControllerSample;
 
 static volatile ControllerSample controller_samples[CONTROLLER_SAMPLES];
@@ -29,6 +30,7 @@ static void capture_controllers(void)
     for (int i=0; i<FIGHTERS; ++i) {
         sample.held[i]=joypad_get_inputs((joypad_port_t)i);
         sample.pressed[i]=joypad_get_buttons_pressed((joypad_port_t)i);
+        sample.released[i]=joypad_get_buttons_released((joypad_port_t)i);
     }
     const unsigned next=(sample_write+1)%CONTROLLER_SAMPLES;
     if (next==sample_read) sample_read=(sample_read+1)%CONTROLLER_SAMPLES;
@@ -54,7 +56,9 @@ typedef struct {
     Segment segment;
     FighterModel lineup[FIGHTERS];
     int selecting, entrance_slot, axis;
-    bool bio, showcase;
+    bool bio, showcase, local_players;
+    CpuLevel cpu_level;
+    CpuOpponent opponent;
     uint64_t started, paused, next_tick, won_at;
     Camera camera;
     Input input[FIGHTERS];
@@ -185,7 +189,7 @@ static void roster_select(surface_t *surface,const Show *show)
     rdpq_attach(surface,NULL);
     rdpq_clear(background);
     panel(9,12,302,2,profiles[selected].accent);
-    rdpq_text_printf(NULL,DISPLAY_FONT,12,36,"SELECT PLAYER %d",show->selecting+1);
+    caption(12,36,show->selecting==0?"SELECT PLAYER 1":show->local_players?"SELECT PLAYER 2":"SELECT CPU WRESTLER");
     for (int i=0; i<ROSTER_COUNT; ++i) {
         const WrestlerProfile *p=&profiles[i];
         const int x=9+i*103;
@@ -196,11 +200,13 @@ static void roster_select(surface_t *surface,const Show *show)
         picture_draw(p->portrait,x+16,62,2);
         caption(x+7,145,p->name);
         if (show->lineup[0]==i) caption(x+8,162,"P1");
-        if (show->lineup[1]==i) caption(x+72,162,"P2");
+        if (show->lineup[1]==i) caption(x+69,162,show->local_players?"P2":"CPU");
     }
-    rdpq_text_printf(NULL,DISPLAY_FONT,12,191,"Controller port %d plays this wrestler",show->selecting+1);
-    caption(12,212,"D-pad / Stick Move     A Confirm");
-    caption(12,227,"B Back                 START Fight");
+    static const char *const levels[CPU_LEVELS]={"Easy","Standard","Hard"};
+    if (show->local_players) caption(12,188,"LOCAL 2 PLAYER     L Change mode");
+    else rdpq_text_printf(NULL,DISPLAY_FONT,12,188,"VS CPU  %s     L Mode   R Level",levels[show->cpu_level]);
+    caption(12,207,"D-pad / Stick Pick    A Confirm    B Back");
+    caption(12,226,"START Fight");
     scene_end();
 }
 
@@ -277,33 +283,104 @@ static void track_match(Camera *camera, const Wrestler actors[FIGHTERS], int pin
     camera->target=vmix(camera->target,aim,.085f);
 }
 
-static void meter(const Wrestler *w,int player,const WrestlerProfile *profile)
+static void meter(const Wrestler *w,int player,const WrestlerProfile *profile, const Move *finisher)
 {
-    const int x=player?204:12;
+    const int x=player?184:12;
     const color_t accent=profile->accent;
-    panel(x,200,104,28,RGBA32(13,19,29,255));
-    panel(x,200,104,2,accent);
-    picture_draw(profile->portrait,x+3,204,.67f);
-    caption(x+29,213,profile->name);
-    panel(x+29,219,69,4,RGBA32(52,62,78,255));
-    panel(x+29,219,w->energy*69/100,4,accent);
+    const color_t dim=RGBA32(61,71,89,255), damage=RGBA32(235,148,77,255);
+    panel(x,194,124,39,RGBA32(13,19,29,255));
+    panel(x,194,124,2,accent);
+    picture_draw(profile->portrait,x+3,201,.68f);
+    caption(x+27,207,profile->name);
+    caption(x+27,217,"Momentum");
+    panel(x+78,211,42,5,dim);
+    panel(x+78,211,w->momentum*42/MOMENTUM_LIMIT,5,
+          w->momentum>=finisher->cost ? RGBA32(255,221,123,255) : accent);
+    static const char *const labels[BODY_PARTS]={"H","A","B","L"};
+    for(int i=0;i<BODY_PARTS;++i) {
+        const int part=x+27+i*23;
+        caption(part,229,labels[i]);
+        panel(part+7,224,13,4,dim);
+        panel(part+7,224,(w->wear[i]*13+WEAR_LIMIT-1)/WEAR_LIMIT,4,damage);
+    }
+}
+
+static const char *action_caption(const Match *match,int player)
+{
+    const Wrestler *w=&match->wrestler[player];
+    const Move *finisher=&moves[wrestler_styles[match->config.lineup[player]].finisher];
+    if (match_counter_open(match,player)) return "L   Reverse";
+    if (w->charge) return "Release quick / Hold strong";
+    if (w->cue_left) {
+        switch(w->cue) {
+        case REVERSED: return "Reversal";
+        case MISSED_COUNTER: return "Counter missed";
+        case KICKED_OUT: return "Kickout";
+        case LOST_GRIP: return "Grip broken";
+        case NO_CUE: break;
+        }
+    }
+    if (w->move!=NO_MOVE) return moves[w->move].name;
+    if (match_can_pin(match,player)) return "Z   Cover";
+    if (!w->stagger && !w->down && w->momentum>=finisher->cost) return "R   Finisher ready";
+    return NULL;
+}
+
+static void pin_meter(const Match *match)
+{
+    const Pin *pin=&match->pin;
+    const int duration=match->config.rules->count_ticks;
+    const int phase=pin->ticks%duration;
+    const KickoutWindow window=match_kickout_window(match);
+    const bool open=phase>=window.first && phase<=window.last;
+    rdpq_text_printf(NULL,DISPLAY_FONT,111,163,"COUNT %d OF %d",
+                     1+pin->ticks/duration,match->config.rules->pin_counts);
+    caption(111,174,pin->attempted && phase>0 ? "Kickout missed" :
+                   open ? "B   Kick out" : "Press B in gold");
+    const int x=109, width=102;
+    const int first=x+window.first*width/duration;
+    const int last=x+(window.last+1)*width/duration;
+    panel(x,179,width,5,RGBA32(63,74,95,255));
+    panel(first,179,last-first,5,RGBA32(244,181,68,255));
+    panel(x+phase*width/duration,177,2,9,RGBA32(235,247,254,255));
 }
 
 static void match_hud(const Match *match,const FighterModel lineup[FIGHTERS])
 {
-    meter(&match->wrestler[0],0,&profiles[lineup[0]]);
-    meter(&match->wrestler[1],1,&profiles[lineup[1]]);
-    const unsigned secs=(unsigned)(match->frames/60);
-    panel(126,200,68,27,RGBA32(13,19,29,255));
-    rdpq_text_printf(NULL,DISPLAY_FONT,144,217,"%02u:%02u",secs/60,secs%60);
-    if(match->pinning>=0 && match->winner<0){
-        panel(135,178,50,17,RGBA32(13,19,29,255));
-        rdpq_text_printf(NULL,DISPLAY_FONT,147,190,"PIN %d",1+match->pin_frames/50);
+    const color_t dark=RGBA32(13,19,29,255);
+    for (int i=0;i<FIGHTERS;++i) {
+        const Move *finisher=&moves[wrestler_styles[lineup[i]].finisher];
+        meter(&match->wrestler[i],i,&profiles[lineup[i]],finisher);
     }
-    if(match->winner>=0){
-        panel(76,15,168,34,RGBA32(13,19,29,255));
-        rdpq_text_printf(NULL,DISPLAY_FONT,94,30,"%s WINS",profiles[lineup[match->winner]].name);
-        caption(94,44,"START Rematch    B Roster");
+    const unsigned secs=match->frames/MATCH_HZ;
+    panel(140,203,40,18,dark);
+    rdpq_text_printf(NULL,DISPLAY_FONT,146,215,"%02u:%02u",secs/60,secs%60);
+    if (match->result.winner>=0) {
+        panel(76,15,168,42,dark);
+        rdpq_text_printf(NULL,DISPLAY_FONT,96,31,"%s WINS",profiles[lineup[match->result.winner]].name);
+        caption(96,42,"By pinfall");
+        caption(87,53,"START Rematch    B Roster");
+    } else if (match->pin.cover>=0) {
+        panel(100,151,120,38,dark);
+        pin_meter(match);
+    } else {
+        for (int i=0;i<FIGHTERS;++i) {
+            const Wrestler *w=&match->wrestler[i];
+            const char *cue=action_caption(match,i);
+            if (!cue) continue;
+            const int x=i?168:12;
+            panel(x,171,140,18,dark);
+            caption(x+5,183,cue);
+            if (w->charge)
+                panel(x,187,140*w->charge/match_hold_ticks(w),2,profiles[lineup[i]].accent);
+        }
+        if (match->clinch.owner>=0 && match->wrestler[match->clinch.owner].move==NO_MOVE) {
+            panel(40,11,240,31,dark);
+            rdpq_text_printf(NULL,DISPLAY_FONT,49,24,"P%d  %s CLINCH",match->clinch.owner+1,
+                             match->clinch.tier==STRONG_GRAPPLE?"STRONG":"QUICK");
+            caption(49,36,"A Body   Left/Right+A Arm   Down+A Leg");
+            panel(40,40,240*match->clinch.left/76,2,profiles[lineup[match->clinch.owner]].accent);
+        }
     }
 }
 
@@ -311,40 +388,52 @@ static void render_match(surface_t *surface,const Match *match,Show *show,uint64
 {
     Camera *camera=&show->camera;
     Wrestler actors[FIGHTERS]={match->wrestler[0],match->wrestler[1]};
-    if (match->pinning>=0) place_pin(actors,match->pinning,show->lineup[1-match->pinning]);
-    track_match(camera,actors,match->pinning);
+    const int winner=match->result.winner;
+    const int cover=winner<0?match->pin.cover:-1;
+    const int clinch=match->clinch.owner;
+    if (cover>=0) place_pin(actors,cover,show->lineup[1-cover]);
+    track_match(camera,actors,cover);
     const float t=(now%60000)/1000.0f;
     scene_begin(surface,camera->eye,camera->target,camera->focal,camera->center_y,RGBA32(10,16,30,255));
     arena_draw(-1,t);
-    const Wrestler *a=&actors[0],*b=&actors[1];
-    const float mid=(a->x+b->x)*.5f,z=(a->z+b->z)*.5f;
+    const float mid=(actors[0].x+actors[1].x)*.5f, z=(actors[0].z+actors[1].z)*.5f;
     referee_draw(clampf(mid-1.72f,-2.72f,2.72f),clampf(z-1.31f,-2.66f,2.6f),t,
-                 match->pinning>=0?match->pin_frames:-1);
-    int clinch=-1;
-    for(int i=0;i<FIGHTERS;++i){
-        const Wrestler *w=&match->wrestler[i];
-        if(w->move==GRAPPLE_MOVE&&w->swing>15&&match->pinning<0)clinch=i;
-    }
-    for(int i=0;i<FIGHTERS;++i){
-        FighterAction action=match->pinning<0?IN_RING:match->pinning==i?PIN_COVER:PINNED;
+                 cover>=0?match->pin.ticks:-1);
+
+    for (int i=0;i<FIGHTERS;++i) {
         Wrestler actor=actors[i];
-        float phase=0;
-        if(clinch>=0){
-            const Wrestler *other=&match->wrestler[1-i];
-            action=clinch==i?CLINCH_ATTACK:CLINCH_RECEIVE;
-            phase=smooth((29-match->wrestler[clinch].swing)/8.0f);
-            float x=other->x-actor.x,z=other->z-actor.z;
-            actor.angle=atan2f(z,x);
-            actor.x+=x*.14f*phase;
-            actor.z+=z*.14f*phase;
-        }
         const FighterModel model=show->lineup[i];
-        if (i==match->winner && model==RELAMPAGO_MODEL) {
-            action=CELEBRATE;
-            phase=clampf((now-show->won_at)/3375.0f,0,1);
-            actor.angle=1.35f;
+        FighterDirection direction={.action=IN_RING,.time=t};
+        if (cover>=0) {
+            direction.action=cover==i?PIN_COVER:PINNED;
+        } else if (winner>=0) {
+            direction.action=winner!=i?PINNED:model==RELAMPAGO_MODEL?CELEBRATE:
+                             model==ATLAS_MODEL?ATLAS_STOMP:VOLT_SALUTE;
+            direction.phase=clampf((now-show->won_at)/2400.0f,0,1);
+            if (winner==i) actor.angle=1.35f;
+        } else if (clinch>=0) {
+            direction.action=clinch==i?CLINCH_ATTACK:CLINCH_RECEIVE;
+            direction.phase=clampf((76-match->clinch.left)/13.0f,.65f,1);
+            const Wrestler *attacker=&match->wrestler[clinch];
+            const Move *move=&moves[attacker->move];
+            if (clinch!=i && move->position==CLINCH_MOVE) {
+                const float startup=clampf(attacker->age/(float)move->timing.contact,0,1);
+                direction.phase=1;
+                if (move->tier==STRONG_GRAPPLE)
+                    direction.lift=sinf(startup*3.14159f)*(move->animation==ANIM_SWEEP?.17f:.52f);
+            }
+            actor.x+=(actors[1-i].x-actor.x)*.10f;
+            actor.z+=(actors[1-i].z-actor.z)*.10f;
+        } else {
+            const Wrestler *attacker=&match->wrestler[1-i];
+            if (attacker->move==FURNACE_DROP && attacker->age>=19 &&
+                attacker->age<moves[FURNACE_DROP].timing.contact && match_attack_reaches(match,1-i)) {
+                direction.action=CLINCH_RECEIVE;
+                direction.phase=.85f;
+                direction.lift=sinf((attacker->age-18)*3.14159f/11)*.52f;
+            }
         }
-        fighter_draw(&actor,model,(FighterDirection){action,0,phase,t});
+        fighter_draw(&actor,model,direction);
     }
     scene_flush();
     match_hud(match,show->lineup);
@@ -353,13 +442,12 @@ static void render_match(surface_t *surface,const Match *match,Show *show,uint64
 
 static void begin_match(Show *show,Match *match,uint64_t time)
 {
-    match_reset(match);
-    for (int i=0; i<FIGHTERS; ++i) {
-        match->wrestler[i].authored_motion=show->lineup[i]==RELAMPAGO_MODEL;
-        show->input[i]=(Input){0};
-    }
+    match_start(match,(MatchConfig){.lineup={show->lineup[0],show->lineup[1]},.rules=&singles_rules});
+    cpu_start(&show->opponent, 1+show->lineup[0]*31+show->lineup[1]*7+show->cpu_level);
+    for (int i=0;i<FIGHTERS;++i) show->input[i]=(Input){0};
     show->segment=MATCH;
     show->bio=false;
+    show->won_at=0;
     show->next_tick=time;
     show->camera=resting_camera();
     sound_score(CROWD_LOOP);
@@ -386,28 +474,34 @@ static void begin_entrance(Show *show,int slot,bool showcase,uint64_t now)
 
 static void update_match(Match *match,Show *show,uint64_t now)
 {
-    Input *input=show->input;
-    // Preserve the match clock through slower render frames, with bounded catch-up.
+    // Catch up the simulation before applying a new VI sample. An edge belongs to one tick.
     const uint64_t budget=(MAX_CATCH_UP_STEPS-1)*MATCH_STEP_US;
     if (now>show->next_tick+budget) show->next_tick=now-budget;
     while (now>=show->next_tick) {
-        const int energy[]={match->wrestler[0].energy,match->wrestler[1].energy};
-        const int previous_winner=match->winner;
-        match_update(match,input);
-        for(int i=0;i<FIGHTERS;++i){
-            const int damage=energy[i]-match->wrestler[i].energy;
-            if(damage>0)sound_hit(damage>9);
-            input[i].strike=input[i].grapple=input[i].pin=input[i].reset=false;
+        Input step[FIGHTERS]={show->input[0],show->input[1]};
+        if (!show->local_players) step[1]=cpu_input(&show->opponent,match,show->cpu_level);
+        const unsigned events=match_update(match,step);
+        for(int i=0;i<FIGHTERS;++i) {
+            Input *input=&show->input[i];
+            *input=(Input){.x=input->x,.z=input->z,.grapple_held=input->grapple_held};
         }
-        if (previous_winner<0 && match->winner>=0) {
-            show->won_at=now/1000;
+        if (events&(MATCH_SLAM|MATCH_COUNTER|MATCH_KICKOUT)) sound_hit(true);
+        else if (events&(MATCH_STRIKE|MATCH_COUNT)) sound_hit(false);
+        if (events&MATCH_BELL) {
             sound_bell();
+            if (match->result.winner>=0) {
+                show->won_at=now/1000;
+            } else {
+                show->camera=resting_camera();
+                cpu_start(&show->opponent,show->opponent.random);
+            }
         }
         show->next_tick+=MATCH_STEP_US;
     }
 }
 
-static void controller_input(Input *input,joypad_inputs_t state,joypad_buttons_t pressed)
+static void controller_input(Input *input,joypad_inputs_t state,
+                             joypad_buttons_t pressed,joypad_buttons_t released)
 {
     const int dpad_x=(int)state.btn.d_right-(int)state.btn.d_left;
     const int dpad_z=(int)state.btn.d_down-(int)state.btn.d_up;
@@ -419,8 +513,14 @@ static void controller_input(Input *input,joypad_inputs_t state,joypad_buttons_t
         input->x=state.stick_x/85.0f;
         input->z=-state.stick_y/85.0f;
     }
-    input->strike|=pressed.a; input->grapple|=pressed.b;
-    input->pin|=pressed.z; input->reset|=pressed.start;
+    input->strike|=pressed.a;
+    input->grapple|=pressed.b;
+    input->grapple_released|=released.b;
+    input->grapple_held=state.btn.b;
+    input->reverse|=pressed.l;
+    input->finish|=pressed.r;
+    input->pin|=pressed.z;
+    input->reset|=pressed.start;
 }
 
 static void process_controllers(Show *show,Match *match,const ControllerSample *sample)
@@ -434,6 +534,8 @@ static void process_controllers(Show *show,Match *match,const ControllerSample *
         else if (now-show->started>=OPENING_MS || next) begin_entrance(show,0,true,now);
         break;
     case SELECT_WRESTLER:
+        if (first.l || second.l) show->local_players=!show->local_players;
+        if (!show->local_players && (first.r || second.r)) show->cpu_level=(show->cpu_level+1)%CPU_LEVELS;
         change_pick(show,roster_direction(show,sample));
         if (back) {
             if (show->selecting==1) show->selecting=0;
@@ -469,12 +571,14 @@ static void process_controllers(Show *show,Match *match,const ControllerSample *
         break;
     }
     case MATCH:
-        if (match->winner>=0 && back) {
+        if (match->result.winner>=0 && back) {
             begin_roster(show);
             break;
         }
+        if (sample->time>=show->next_tick+MATCH_STEP_US)
+            update_match(match,show,sample->time-MATCH_STEP_US);
         for (int i=0; i<FIGHTERS; ++i)
-            controller_input(&show->input[i],sample->held[i],sample->pressed[i]);
+            controller_input(&show->input[i],sample->held[i],sample->pressed[i],sample->released[i]);
         update_match(match,show,sample->time);
         break;
     }
@@ -482,7 +586,7 @@ static void process_controllers(Show *show,Match *match,const ControllerSample *
 
 int main(void)
 {
-    Match match;
+    static Match match;
     display_init(RESOLUTION_320x240,DEPTH_16_BPP,3,GAMMA_NONE,FILTERS_RESAMPLE_ANTIALIAS);
     rdpq_init();
     scene_init();
@@ -490,7 +594,7 @@ int main(void)
     joypad_init();
     sound_init();
     Show show={.segment=OPENING,.lineup={VOLT_MODEL,ATLAS_MODEL},
-               .started=get_ticks_ms(),.camera=resting_camera()};
+               .started=get_ticks_ms(),.camera=resting_camera(),.cpu_level=STANDARD_CPU};
     sound_score(OPENING_SCORE);
     register_VI_handler(capture_controllers);
     while (true) {

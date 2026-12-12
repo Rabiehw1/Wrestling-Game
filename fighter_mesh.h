@@ -2,7 +2,7 @@
 
 #include "scene.h"
 
-typedef enum { VOLT_MODEL, ATLAS_MODEL, RELAMPAGO_MODEL, ROSTER_COUNT, REFEREE_MODEL=ROSTER_COUNT } FighterModel;
+#include "match.h"
 
 typedef enum {
     RELAMPAGO_GUARD, RELAMPAGO_JAB, RELAMPAGO_CLINCH, RELAMPAGO_RECOIL,

@@ -2,9 +2,11 @@ N64_INST ?= /opt/libdragon
 BUILD_DIR := build
 N64_ROM_ELFCOMPRESS ?= 0
 N64_MKDFS_ROOT = $(BUILD_DIR)/arena-assets
+ifneq ($(MAKECMDGOALS),test)
 include $(N64_INST)/include/n64.mk
+endif
 
-SOURCES := main.c match.c scene.c arena.c fighter.c fighter_mesh.c sound.c
+SOURCES := main.c match.c moves.c opponent.c scene.c arena.c fighter.c fighter_mesh.c sound.c
 ARTWORK := $(filter-out assets/face-volt.png assets/face-atlas.png,$(wildcard assets/*.png))
 SPRITES := $(patsubst assets/%.png,$(N64_MKDFS_ROOT)/%.sprite,$(ARTWORK))
 SAMPLES := $(patsubst assets/%.pcm,$(N64_MKDFS_ROOT)/%.pcm,$(wildcard assets/*.pcm))
@@ -24,9 +26,19 @@ $(N64_MKDFS_ROOT)/%.pcm: assets/%.pcm
 	@mkdir -p $(dir $@)
 	cp "$<" "$@"
 
+HOST_CC ?= cc
+HOST_TEST := $(BUILD_DIR)/match-test$(if $(filter Windows_NT,$(OS)),.exe)
+
+test: $(HOST_TEST)
+	./$(HOST_TEST)
+
+$(HOST_TEST): tests/match_test.c match.c moves.c opponent.c match.h opponent.h
+	@mkdir -p $(dir $@)
+	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/match_test.c match.c moves.c opponent.c -lm -o "$@"
+
 clean:
 	rm -rf $(BUILD_DIR) wrestling-game.z64
 
 .DEFAULT_GOAL := all
-.PHONY: all clean
+.PHONY: all clean test
 -include $(wildcard $(BUILD_DIR)/*.d)

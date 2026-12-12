@@ -1,21 +1,28 @@
 # Wrestling Game
 
-An original 3D Nintendo 64 wrestling game. Choose from three wrestlers for a local two-player match at Breakwater Arena.
+An original 3D Nintendo 64 wrestling game. Pick Volt Mercer, Atlas Cinder, or Relampago for a singles match at Breakwater Arena against the CPU or a second player.
 
 ## Controls
 
-- On the title screen, **Start** opens the roster and **A** starts the entrance showcase.
-- On the roster, use the **D-pad** or **analog stick** and press **A** to pick each player. Either controller can make both picks. Controller ports 1 and 2 control their respective wrestlers in the ring. Press **Start** to fight with the displayed lineup.
-- During an entrance, **B** opens or closes the wrestler's bio, and **A** advances. **Start** skips the entrances.
-- In the ring, the **D-pad** or **analog stick** moves, **A** strikes, **B** grapples at close range, and **Z** pins a downed opponent. The defender can kick out with **B** while they have energy.
-- Press a follow-up move just before the current one ends to queue it for when the wrestler is ready.
-- **Start** restarts the same matchup. After a victory, **B** returns to the roster.
+| Where | Nintendo 64 inputs |
+| --- | --- |
+| Title | **Start** opens the roster. **A** starts the entrance showcase. |
+| Roster | **D-pad / stick** picks a wrestler. **A** confirms the highlighted slot and queues the entrances after both picks. **L** switches between CPU and local play. **R** changes the CPU difficulty. **Start** begins a match with the displayed lineup. |
+| Entrance | **B** opens or closes the bio. **A** advances. **Start** skips. |
+| Standing | **D-pad / stick** moves. **A** strikes. In grabbing range, tap **B** for a quick grapple or hold **B** through the charge cue for a strong grapple. |
+| Clinch | **A** works the body, **Left / Right + A** works the arms, and **Down + A** works the legs. |
+| Defense | Time **L** during an incoming move to reverse it. A missed counter briefly leaves you open. |
+| Finish | Land attacks and counters to build Momentum. Press **R** in range when the finisher is ready. Press **Z** to cover a downed wrestler. |
+| On your back | Press **B** when the pin meter's marker crosses gold. You get one attempt per count. |
+| Results | **Start** rematches the current lineup. **B** returns to the roster. |
 
-## Build
+Local matches use Nintendo 64 controller ports 1 and 2. The CPU mode uses port 1. Each wrestler's HUD shows Momentum and damage to the head, arms, body, and legs. Leg damage slows movement and arm damage makes grapples harder to hold.
 
-In a libdragon toolchain shell, run `make` at the repository root. The output is `wrestling-game.z64`. Windows playback was tested with Reality v0.1.32. The build packages an uncompressed boot payload and uncompressed textures for that emulator.
+## Build and test
 
-The arena uses depth-buffered geometry, texture tiles for the audience and ring, articulated low-poly wrestlers, and a tracking match camera. The cinematic sequences use the same arena as the match. See [asset provenance](assets/README.md) for the original art and audio.
+In a libdragon toolchain shell, run `make` at the repository root. It produces `wrestling-game.z64`. Run `make test` with a host C compiler to check the match rules without launching the emulator. On Windows with MSYS2 UCRT64, use `make test HOST_CC=gcc`.
+
+The arena uses depth-buffered geometry, textured crowds and ring surfaces, articulated wrestlers, and a tracking camera. See the [development roadmap](docs/roadmap.md), [Phase 0 and 1 verification](docs/phase-0-1.md), and [asset provenance](assets/README.md).
 
 ## Wrestlers and entrances
 
@@ -23,7 +30,7 @@ The showcase plays all three entrances. Confirm both wrestlers in the roster to 
 
 ### Volt Mercer
 
-**Breakwater Docks · 236 lb · Signature move concept: Circuit Breaker**
+**Breakwater Docks · 236 lb · Signature move: Circuit Breaker**
 
 Volt learned to wrestle on a canvas strapped down between cargo cranes. He worked as a shipyard rigger by day and fought for the dockworkers' recreation league on night shifts. When the league's first paid show lost power, the crane operators swung their work lights over the ring. Volt won under those beams and has refused a normal entrance ever since.
 
@@ -31,7 +38,7 @@ Volt learned to wrestle on a canvas strapped down between cargo cranes. He worke
 
 ### Atlas Cinder
 
-**Redglass Ridge · 288 lb · Signature move concept: Furnace Drop**
+**Redglass Ridge · 288 lb · Signature move: Furnace Drop**
 
 Atlas was a kiln foreman before he wrestled professionally. When the shuttered plant threatened to take the union hall with it, he organized a benefit match and offered to headline it himself. He learned to wrestle from retired workers in that hall and used his first professional purse to repair the roof. He still bills every hometown appearance as a night shift.
 
@@ -45,4 +52,4 @@ Relampago grew up running lights at a neighborhood ring. An empty card gave him 
 
 **Flash of Lightning.** Gold sparks and lightning frame the ramp. Relampago steps through the ropes and raises both hands as the arena lights come up.
 
-Relampago uses the supplied jab animation on every swing. The jab lands at extension if the opponent is in reach. A clean strike against him plays the supplied recoil, and movement or a new move takes over as soon as he can act.
+Relampago uses the supplied jab animation for his standing strike and the final burst of Lightning Jab. The fist reaches full extension on the contact tick. His hit reaction and celebration also use the supplied clips.
