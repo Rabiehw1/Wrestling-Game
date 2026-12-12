@@ -57,7 +57,7 @@ void scene_init(void)
     pictures[RELAMPAGO_PORTRAIT] = load_sprite("rom:/portrait-relampago.sprite");
 }
 
-void scene_begin(V3 eye, V3 target, float focal, float center_y, color_t background)
+void scene_begin(surface_t *surface, V3 eye, V3 target, float focal, float center_y, color_t background)
 {
     cam_eye=eye;
     cam_forward=vnorm(vsub(target,eye));
@@ -67,7 +67,7 @@ void scene_begin(V3 eye, V3 target, float focal, float center_y, color_t backgro
     cam_center_y=center_y;
     used=0;
     memset(heads,0xff,sizeof(heads));
-    rdpq_attach(display_get(), &zbuffer);
+    rdpq_attach(surface, &zbuffer);
     rdpq_clear(background);
     rdpq_clear_z(ZBUF_MAX);
 }

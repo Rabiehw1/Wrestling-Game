@@ -343,6 +343,7 @@ typedef struct {
 } ImportedChunk;
 
 #include "assets/relampago_body.inc"
+#include "assets/match_body.inc"
 
 typedef struct { Frame geometry; V3 key, fill; } BodyBinding;
 typedef struct { Material surface; color_t tint; } BodyCoating;
@@ -433,8 +434,10 @@ static void imported_body(FighterModel model, const Appearance *a, const Frame *
     frames[BONE_BODY]=bind_part(*upper,*upper);
     bind_side(&frames[BONE_UPPER_ARM_L],upper,lower,&pose->sides[0]);
     bind_side(&frames[BONE_UPPER_ARM_R],upper,lower,&pose->sides[1]);
-    for (int i=0; i<COUNT(body_chunks); ++i) {
-        const ImportedChunk *mesh=&body_chunks[i];
+    const ImportedChunk *chunks=pose->entrance?body_chunks:match_body_chunks;
+    const int count=pose->entrance?COUNT(body_chunks):COUNT(match_body_chunks);
+    for (int i=0; i<count; ++i) {
+        const ImportedChunk *mesh=&chunks[i];
         draw_body_chunk(mesh,&frames[mesh->bone],coating(mesh->paint,model,a));
     }
 }
@@ -486,6 +489,7 @@ typedef struct {
 } RigClip;
 
 #include "assets/relampago_rig.inc"
+#include "assets/match_relampago.inc"
 
 static const float rig_unit=1/4096.0f;
 
@@ -581,8 +585,10 @@ void relampago_mesh_draw(V3 origin,float heading,const FighterPose *pose,Relampa
     BodyBinding light[RIG_BONES];
     for (int i=0; i<RIG_BONES; ++i) light[i]=bind_part(bones[i],bones[i]);
     static SceneVertex vertices[RIG_MAX_VERTICES];
-    for (int part=0; part<COUNT(relampago_parts); ++part) {
-        const RigPart *group=&relampago_parts[part];
+    const RigPart *parts=pose->entrance?relampago_parts:relampago_match_parts;
+    const int count=pose->entrance?COUNT(relampago_parts):COUNT(relampago_match_parts);
+    for (int part=0; part<count; ++part) {
+        const RigPart *group=&parts[part];
         for (int i=0; i<group->vertex_count; ++i) {
             const RigVertex *v=&group->vertices[i];
             const BodyBinding *joint=&light[v->bone];

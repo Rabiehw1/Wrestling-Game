@@ -139,7 +139,7 @@ def cross_normals(points, faces):
     return np.cross(b - a, c - a)
 
 
-def reduce_edges(vertices, faces, colors, target):
+def reduce_edges(vertices, faces, colors, target, *, joints=None, fixed=None, attributes=None):
     while len(faces) > target:
         edges = np.vstack((faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]))
         edges, uses = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
@@ -149,10 +149,21 @@ def reduce_edges(vertices, faces, colors, target):
         replaced = False
         for index in ranking:
             a, b = edges[index]
+            if joints is not None and joints[a] != joints[b]:
+                continue
+            if fixed is not None and (fixed[a] or fixed[b]):
+                continue
             involved = np.any((faces == a) | (faces == b), axis=1)
             if len(set(colors[involved])) != 1:
                 continue
             patch = faces[involved]
+            if fixed is not None:
+                # Reject an edge whose two ends share an unrelated neighbor.
+                around_a = set(patch[np.any(patch == a, axis=1)].ravel())
+                around_b = set(patch[np.any(patch == b, axis=1)].ravel())
+                around_both = set(patch[np.any(patch == a, axis=1) & np.any(patch == b, axis=1)].ravel())
+                if (around_a & around_b) != around_both:
+                    continue
             updated = np.where(patch == b, a, patch)
             valid = ((updated[:, 0] != updated[:, 1]) & (updated[:, 1] != updated[:, 2]) &
                      (updated[:, 2] != updated[:, 0]))
@@ -168,6 +179,8 @@ def reduce_edges(vertices, faces, colors, target):
             kept = ~involved
             faces = np.vstack((faces[kept], updated[valid]))
             colors = np.concatenate((colors[kept], colors[involved][valid]))
+            if attributes is not None:
+                attributes[a] = (attributes[a] + attributes[b]) * .5
             replaced = True
             break
         if not replaced:

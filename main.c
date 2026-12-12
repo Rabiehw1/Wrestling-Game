@@ -9,7 +9,44 @@
 #include "sound.h"
 
 enum { DISPLAY_FONT = 1, OPENING_MS = 3900, ENTRANCE_MS = 10300 };
-enum { MATCH_STEP_US = 16667, MAX_CATCH_UP_STEPS = 16 };
+enum { MATCH_STEP_US = 16667, MAX_CATCH_UP_STEPS = 16, CONTROLLER_SAMPLES = 32 };
+
+typedef struct {
+    uint64_t time;
+    joypad_inputs_t held[FIGHTERS];
+    joypad_buttons_t pressed[FIGHTERS];
+} ControllerSample;
+
+static volatile ControllerSample controller_samples[CONTROLLER_SAMPLES];
+static volatile unsigned sample_read, sample_write;
+
+static void capture_controllers(void)
+{
+    // The SDK starts one asynchronous Joybus read per VI. Poll its latest
+    // completed read here so drawing the next frame cannot swallow a tap.
+    joypad_poll();
+    ControllerSample sample={.time=get_ticks_us()};
+    for (int i=0; i<FIGHTERS; ++i) {
+        sample.held[i]=joypad_get_inputs((joypad_port_t)i);
+        sample.pressed[i]=joypad_get_buttons_pressed((joypad_port_t)i);
+    }
+    const unsigned next=(sample_write+1)%CONTROLLER_SAMPLES;
+    if (next==sample_read) sample_read=(sample_read+1)%CONTROLLER_SAMPLES;
+    controller_samples[sample_write]=sample;
+    sample_write=next;
+}
+
+static bool read_controllers(ControllerSample *sample)
+{
+    disable_interrupts();
+    const bool available=sample_read!=sample_write;
+    if (available) {
+        *sample=controller_samples[sample_read];
+        sample_read=(sample_read+1)%CONTROLLER_SAMPLES;
+    }
+    enable_interrupts();
+    return available;
+}
 
 typedef struct { V3 eye,target; float focal,center_y; } Camera;
 typedef enum { OPENING, SELECT_WRESTLER, ENTRANCE, MATCH } Segment;
@@ -20,6 +57,7 @@ typedef struct {
     bool bio, showcase;
     uint64_t started, paused, next_tick, won_at;
     Camera camera;
+    Input input[FIGHTERS];
 } Show;
 
 static void caption(int x,int y,const char *text)
@@ -33,9 +71,9 @@ static float smooth(float t)
     return t*t*(3-2*t);
 }
 
-static void opening(uint64_t time)
+static void opening(surface_t *surface,uint64_t time)
 {
-    rdpq_attach(display_get(),NULL);
+    rdpq_attach(surface,NULL);
     rdpq_clear(RGBA32(7,11,20,255));
     picture_draw(TITLE_ART,0,0,1);
     const int progress=(int)(time*270/OPENING_MS);
@@ -122,7 +160,7 @@ static FighterModel entrance_model(const Show *show)
     return show->showcase?(FighterModel)show->entrance_slot:show->lineup[show->entrance_slot];
 }
 
-static void entrance(const Show *show,uint64_t time)
+static void entrance(surface_t *surface,const Show *show,uint64_t time)
 {
     const FighterModel model=entrance_model(show);
     const WrestlerProfile *profile=&profiles[model];
@@ -130,7 +168,7 @@ static void entrance(const Show *show,uint64_t time)
     FighterDirection direction;
     const Wrestler actor=entrance_actor(model,t,&direction);
     const Camera camera=entrance_camera(&actor,model,t);
-    scene_begin(camera.eye,camera.target,camera.focal,camera.center_y,profile->backdrop);
+    scene_begin(surface,camera.eye,camera.target,camera.focal,camera.center_y,profile->backdrop);
     arena_draw(model,t);
     if(t<5.2f)arena_effects(model,t);
     fighter_draw(&actor,model,direction);
@@ -139,12 +177,12 @@ static void entrance(const Show *show,uint64_t time)
     scene_end();
 }
 
-static void roster_select(const Show *show)
+static void roster_select(surface_t *surface,const Show *show)
 {
     const color_t background=RGBA32(9,14,24,255), border=RGBA32(45,60,74,255);
     const color_t panel_body=RGBA32(16,24,37,255), block=RGBA32(20,31,46,255);
     const FighterModel selected=show->lineup[show->selecting];
-    rdpq_attach(display_get(),NULL);
+    rdpq_attach(surface,NULL);
     rdpq_clear(background);
     panel(9,12,302,2,profiles[selected].accent);
     rdpq_text_printf(NULL,DISPLAY_FONT,12,36,"SELECT PLAYER %d",show->selecting+1);
@@ -183,15 +221,16 @@ static void change_pick(Show *show,int side)
     show->lineup[player]=picked;
 }
 
-static int roster_direction(Show *show,joypad_buttons_t first,joypad_buttons_t second)
+static int roster_direction(Show *show,const ControllerSample *sample)
 {
-    const int x1=joypad_get_inputs(JOYPAD_PORT_1).stick_x;
-    const int x2=joypad_get_inputs(JOYPAD_PORT_2).stick_x;
+    const int x1=sample->held[0].stick_x;
+    const int x2=sample->held[1].stick_x;
     const int x=abs(x1)>=abs(x2)?x1:x2;
     const int axis=x>43?1:x<-43?-1:0;
     const int moved=axis!=show->axis?axis:0;
     show->axis=axis;
-    const bool left=first.d_left||second.d_left, right=first.d_right||second.d_right;
+    const bool left=sample->pressed[0].d_left||sample->pressed[1].d_left;
+    const bool right=sample->pressed[0].d_right||sample->pressed[1].d_right;
     return left||right?(int)right-(int)left:moved;
 }
 
@@ -268,14 +307,14 @@ static void match_hud(const Match *match,const FighterModel lineup[FIGHTERS])
     }
 }
 
-static void render_match(const Match *match,Show *show,uint64_t now)
+static void render_match(surface_t *surface,const Match *match,Show *show,uint64_t now)
 {
     Camera *camera=&show->camera;
     Wrestler actors[FIGHTERS]={match->wrestler[0],match->wrestler[1]};
     if (match->pinning>=0) place_pin(actors,match->pinning,show->lineup[1-match->pinning]);
     track_match(camera,actors,match->pinning);
     const float t=(now%60000)/1000.0f;
-    scene_begin(camera->eye,camera->target,camera->focal,camera->center_y,RGBA32(10,16,30,255));
+    scene_begin(surface,camera->eye,camera->target,camera->focal,camera->center_y,RGBA32(10,16,30,255));
     arena_draw(-1,t);
     const Wrestler *a=&actors[0],*b=&actors[1];
     const float mid=(a->x+b->x)*.5f,z=(a->z+b->z)*.5f;
@@ -312,14 +351,16 @@ static void render_match(const Match *match,Show *show,uint64_t now)
     scene_end();
 }
 
-static void begin_match(Show *show,Match *match)
+static void begin_match(Show *show,Match *match,uint64_t time)
 {
     match_reset(match);
-    for (int i=0; i<FIGHTERS; ++i)
+    for (int i=0; i<FIGHTERS; ++i) {
         match->wrestler[i].authored_motion=show->lineup[i]==RELAMPAGO_MODEL;
+        show->input[i]=(Input){0};
+    }
     show->segment=MATCH;
     show->bio=false;
-    show->next_tick=get_ticks_us();
+    show->next_tick=time;
     show->camera=resting_camera();
     sound_score(CROWD_LOOP);
     sound_bell();
@@ -343,9 +384,9 @@ static void begin_entrance(Show *show,int slot,bool showcase,uint64_t now)
     sound_score(profiles[entrance_model(show)].theme);
 }
 
-static void update_match(Match *match,Show *show,Input *input,uint64_t frame_time)
+static void update_match(Match *match,Show *show,uint64_t now)
 {
-    const uint64_t now=get_ticks_us();
+    Input *input=show->input;
     // Preserve the match clock through slower render frames, with bounded catch-up.
     const uint64_t budget=(MAX_CATCH_UP_STEPS-1)*MATCH_STEP_US;
     if (now>show->next_tick+budget) show->next_tick=now-budget;
@@ -359,10 +400,83 @@ static void update_match(Match *match,Show *show,Input *input,uint64_t frame_tim
             input[i].strike=input[i].grapple=input[i].pin=input[i].reset=false;
         }
         if (previous_winner<0 && match->winner>=0) {
-            show->won_at=frame_time;
+            show->won_at=now/1000;
             sound_bell();
         }
         show->next_tick+=MATCH_STEP_US;
+    }
+}
+
+static void controller_input(Input *input,joypad_inputs_t state,joypad_buttons_t pressed)
+{
+    const int dpad_x=(int)state.btn.d_right-(int)state.btn.d_left;
+    const int dpad_z=(int)state.btn.d_down-(int)state.btn.d_up;
+    if (dpad_x || dpad_z) {
+        const float scale=dpad_x && dpad_z?.70710678f:1.0f;
+        input->x=dpad_x*scale;
+        input->z=dpad_z*scale;
+    } else {
+        input->x=state.stick_x/85.0f;
+        input->z=-state.stick_y/85.0f;
+    }
+    input->strike|=pressed.a; input->grapple|=pressed.b;
+    input->pin|=pressed.z; input->reset|=pressed.start;
+}
+
+static void process_controllers(Show *show,Match *match,const ControllerSample *sample)
+{
+    const uint64_t now=sample->time/1000;
+    const joypad_buttons_t first=sample->pressed[0], second=sample->pressed[1];
+    const bool start=first.start||second.start, next=first.a||second.a, back=first.b||second.b;
+    switch (show->segment) {
+    case OPENING:
+        if (start) begin_roster(show);
+        else if (now-show->started>=OPENING_MS || next) begin_entrance(show,0,true,now);
+        break;
+    case SELECT_WRESTLER:
+        change_pick(show,roster_direction(show,sample));
+        if (back) {
+            if (show->selecting==1) show->selecting=0;
+            else {
+                show->segment=OPENING;
+                show->started=now;
+            }
+        } else if (start) begin_match(show,match,sample->time);
+        else if (next) {
+            if (show->selecting==0) show->selecting=1;
+            else begin_entrance(show,0,false,now);
+        }
+        break;
+    case ENTRANCE: {
+        if (start) {
+            if (show->showcase) begin_roster(show);
+            else begin_match(show,match,sample->time);
+            break;
+        }
+        if (back) {
+            if (show->bio) show->started+=now-show->paused;
+            else show->paused=now;
+            show->bio=!show->bio;
+        }
+        const uint64_t elapsed=(show->bio?show->paused:now)-show->started;
+        if (next || (!show->bio && elapsed>=ENTRANCE_MS)) {
+            const int limit=show->showcase?ROSTER_COUNT:FIGHTERS;
+            const int following=show->entrance_slot+1;
+            if (following<limit) begin_entrance(show,following,show->showcase,now);
+            else if (show->showcase) begin_roster(show);
+            else begin_match(show,match,sample->time);
+        }
+        break;
+    }
+    case MATCH:
+        if (match->winner>=0 && back) {
+            begin_roster(show);
+            break;
+        }
+        for (int i=0; i<FIGHTERS; ++i)
+            controller_input(&show->input[i],sample->held[i],sample->pressed[i]);
+        update_match(match,show,sample->time);
+        break;
     }
 }
 
@@ -378,82 +492,25 @@ int main(void)
     Show show={.segment=OPENING,.lineup={VOLT_MODEL,ATLAS_MODEL},
                .started=get_ticks_ms(),.camera=resting_camera()};
     sound_score(OPENING_SCORE);
-    Input input[FIGHTERS]={0};
-    while(true){
-        const uint64_t now=get_ticks_ms();
-        joypad_poll();
-        const joypad_buttons_t first=joypad_get_buttons_pressed(JOYPAD_PORT_1);
-        const joypad_buttons_t second=joypad_get_buttons_pressed(JOYPAD_PORT_2);
-        const bool start=first.start||second.start, next=first.a||second.a, back=first.b||second.b;
+    register_VI_handler(capture_controllers);
+    while (true) {
+        surface_t *surface=display_get();
+        ControllerSample sample;
+        while (read_controllers(&sample)) process_controllers(&show,&match,&sample);
         sound_tick();
+        const uint64_t now=get_ticks_ms();
         switch (show.segment) {
-        case OPENING: {
-            const uint64_t elapsed=now-show.started;
-            if (start) begin_roster(&show);
-            else if (elapsed>=OPENING_MS || next) begin_entrance(&show,0,true,now);
-            else opening(elapsed);
+        case OPENING:
+            opening(surface,now-show.started<OPENING_MS?now-show.started:OPENING_MS);
             break;
-        }
         case SELECT_WRESTLER:
-            change_pick(&show,roster_direction(&show,first,second));
-            if (back) {
-                if (show.selecting==1) show.selecting=0;
-                else {
-                    show.segment=OPENING;
-                    show.started=now;
-                }
-            } else if (start) begin_match(&show,&match);
-            else if (next) {
-                if (show.selecting==0) show.selecting=1;
-                else begin_entrance(&show,0,false,now);
-            }
-            if (show.segment==SELECT_WRESTLER) roster_select(&show);
+            roster_select(surface,&show);
             break;
-        case ENTRANCE: {
-            if (start) {
-                if (show.showcase) begin_roster(&show);
-                else begin_match(&show,&match);
-                break;
-            }
-            if (back) {
-                if (show.bio) show.started+=now-show.paused;
-                else show.paused=now;
-                show.bio=!show.bio;
-            }
-            const uint64_t elapsed=(show.bio?show.paused:now)-show.started;
-            if (next || (!show.bio && elapsed>=ENTRANCE_MS)) {
-                const int limit=show.showcase?ROSTER_COUNT:FIGHTERS;
-                const int following=show.entrance_slot+1;
-                if (following<limit) begin_entrance(&show,following,show.showcase,now);
-                else if (show.showcase) begin_roster(&show);
-                else begin_match(&show,&match);
-            }
-            if (show.segment==ENTRANCE) entrance(&show,(show.bio?show.paused:now)-show.started);
+        case ENTRANCE:
+            entrance(surface,&show,(show.bio?show.paused:now)-show.started);
             break;
-        }
         case MATCH:
-            if (match.winner>=0 && back) {
-                begin_roster(&show);
-                break;
-            }
-            for (int i=0; i<FIGHTERS; ++i) {
-                const joypad_inputs_t state=joypad_get_inputs((joypad_port_t)i);
-                const joypad_buttons_t hit=i?second:first;
-                const int dpad_x=(int)state.btn.d_right-(int)state.btn.d_left;
-                const int dpad_z=(int)state.btn.d_down-(int)state.btn.d_up;
-                if (dpad_x || dpad_z) {
-                    const float scale=dpad_x && dpad_z?.70710678f:1.0f;
-                    input[i].x=dpad_x*scale;
-                    input[i].z=dpad_z*scale;
-                } else {
-                    input[i].x=state.stick_x/85.0f;
-                    input[i].z=-state.stick_y/85.0f;
-                }
-                input[i].strike|=hit.a; input[i].grapple|=hit.b;
-                input[i].pin|=hit.z; input[i].reset|=hit.start;
-            }
-            update_match(&match,&show,input,now);
-            render_match(&match,&show,now);
+            render_match(surface,&match,&show,now);
             break;
         }
     }

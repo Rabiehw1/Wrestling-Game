@@ -1,7 +1,8 @@
 #include "match.h"
 #include <math.h>
 
-enum { JAB_CONTACT_TICK = 25 };
+enum { ACTION_BUFFER_TICKS = 8 };
+enum { PRESS_STRIKE = 1, PRESS_GRAPPLE = 2, PRESS_PIN = 4 };
 
 static float clamp(float value, float low, float high)
 {
@@ -35,6 +36,18 @@ static void hit(Wrestler *target, bool grapple)
     }
 }
 
+static void remember_actions(Wrestler *w, const Input *input)
+{
+    if (w->action_ticks && --w->action_ticks==0) w->queued_actions=0;
+    const unsigned pressed=(input->strike?PRESS_STRIKE:0) |
+                           (input->grapple?PRESS_GRAPPLE:0) |
+                           (input->pin?PRESS_PIN:0);
+    if (pressed) {
+        w->queued_actions=pressed;
+        w->action_ticks=ACTION_BUFFER_TICKS;
+    }
+}
+
 void match_update(Match *match, const Input input[FIGHTERS])
 {
     if (input[0].reset || input[1].reset) { restart_match(match); return; }
@@ -52,6 +65,7 @@ void match_update(Match *match, const Input input[FIGHTERS])
     }
     for (int i = 0; i < FIGHTERS; ++i) {
         Wrestler *w = &match->wrestler[i];
+        remember_actions(w,&input[i]);
         if (w->swing && --w->swing == 0) w->move = NO_MOVE;
         if (w->recoil) --w->recoil;
         w->walk *= .78f;
@@ -81,18 +95,23 @@ void match_update(Match *match, const Input input[FIGHTERS])
         if (w->swing) {
             // The imported jab reaches full extension about halfway through its clip.
             if (w->authored_motion && w->move == STRIKE_MOVE &&
-                w->swing == RELAMPAGO_JAB_TICKS-JAB_CONTACT_TICK && in_range) {
+                w->swing == RELAMPAGO_JAB_TICKS-RELAMPAGO_JAB_CONTACT_TICK && in_range) {
                 const float toward = (i == 0 ? 1 : -1) * (dx*cosf(w->angle) + dz*sinf(w->angle));
                 if (toward >= .6f*distance) hit(opponent,false);
             }
             continue;
         }
-        if (in_range && input[i].pin && opponent->recovery > 20) {
+        const unsigned actions=w->queued_actions;
+        w->queued_actions=0;
+        w->action_ticks=0;
+        if (in_range && (actions & PRESS_PIN) && opponent->recovery > 20) {
             match->pinning = i; match->pin_frames = 0;
+            opponent->queued_actions=0;
+            opponent->action_ticks=0;
             return;
         }
-        const bool grapple = input[i].grapple && distance < 0.95f;
-        if (!grapple && (!input[i].strike || (!in_range && !w->authored_motion))) continue;
+        const bool grapple = (actions & PRESS_GRAPPLE) && distance < 0.95f;
+        if (!grapple && (!(actions & PRESS_STRIKE) || (!in_range && !w->authored_motion))) continue;
         if (in_range) w->angle = atan2f(opponent->z-w->z, opponent->x-w->x);
         w->move = grapple ? GRAPPLE_MOVE : STRIKE_MOVE;
         w->swing = grapple ? 28 : w->authored_motion ? RELAMPAGO_JAB_TICKS : 16;

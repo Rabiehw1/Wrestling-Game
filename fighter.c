@@ -144,7 +144,8 @@ static FighterPose build_pose(const Wrestler *w, FighterDirection d, bool atlas)
         .twist=.11f*stride,
         .head_turn=-.07f*stride,
         .pelvis_drop=.012f+.008f*sinf(d.time*4.1f),
-        .entrance=d.action==WALK_ON || d.action==STEP_IN || d.action==VOLT_SALUTE || d.action==ATLAS_STOMP,
+        .entrance=d.action==WALK_ON || d.action==STEP_IN || d.action==VOLT_SALUTE ||
+                  d.action==ATLAS_STOMP || d.action==SHOWBOAT || d.action==CELEBRATE,
     };
     switch (d.action) {
     case STEP_IN:
@@ -235,7 +236,14 @@ static RelampagoClip relampago_action(const Wrestler *w, FighterDirection d, flo
     }
     if (d.action==IN_RING) {
         if (w->swing && w->move==STRIKE_MOVE) {
-            *phase=(RELAMPAGO_JAB_TICKS-w->swing)/(float)RELAMPAGO_JAB_TICKS;
+            const float elapsed=RELAMPAGO_JAB_TICKS-w->swing;
+            const float apex=.52f;
+            // Reach the supplied clip's fist extension at the match's hit tick.
+            if (elapsed<=RELAMPAGO_JAB_CONTACT_TICK)
+                *phase=apex*elapsed/RELAMPAGO_JAB_CONTACT_TICK;
+            else
+                *phase=apex+(1-apex)*(elapsed-RELAMPAGO_JAB_CONTACT_TICK)/
+                            (RELAMPAGO_JAB_TICKS-RELAMPAGO_JAB_CONTACT_TICK);
             return RELAMPAGO_JAB;
         }
         if (w->recoil) {

@@ -25,7 +25,7 @@ static inline V3 vmix(V3 a, V3 b, float t) { return vadd(a,vmul(vsub(b,a),t)); }
 static inline float clampf(float x,float lo,float hi) { return fmaxf(lo,fminf(x,hi)); }
 
 void scene_init(void);
-void scene_begin(V3 eye, V3 target, float focal, float center_y, color_t background);
+void scene_begin(surface_t *surface, V3 eye, V3 target, float focal, float center_y, color_t background);
 void scene_flush(void);
 void scene_end(void);
 void scene_face(V3 a, V3 b, V3 c, color_t color);

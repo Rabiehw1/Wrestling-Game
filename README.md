@@ -8,6 +8,7 @@ An original 3D Nintendo 64 wrestling game. Choose from three wrestlers for a loc
 - On the roster, use the **D-pad** or **analog stick** and press **A** to pick each player. Either controller can make both picks. Controller ports 1 and 2 control their respective wrestlers in the ring. Press **Start** to fight with the displayed lineup.
 - During an entrance, **B** opens or closes the wrestler's bio, and **A** advances. **Start** skips the entrances.
 - In the ring, the **D-pad** or **analog stick** moves, **A** strikes, **B** grapples at close range, and **Z** pins a downed opponent. The defender can kick out with **B** while they have energy.
+- Press a follow-up move just before the current one ends to queue it for when the wrestler is ready.
 - **Start** restarts the same matchup. After a victory, **B** returns to the roster.
 
 ## Build
