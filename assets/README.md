@@ -9,3 +9,7 @@ All assets are original to Wrestling Game. The audience, key art, and face textu
 - **Face UVs** — use the original title art as the identity reference. Two tightly cropped, symmetric, straight-on mugshots with uniform warm frontal light, swept-back hair and slight stubble for Volt, a crew cut and squared beard for Atlas. Keep the faces, hair, and proportions distinct. No text or marks.
 
 The canvas, apron, entrance stage, ramp, boots, and gear patterns were drawn for the game's texture layout. The `.pcm` files are original synthesized mono audio at 22.05 kHz. Regenerate them with `python tools/make_audio.py` from an environment with NumPy.
+
+## In-ring character textures
+
+The in-ring designs use the original portraits and face art in this repository. The Showdown 64 reference was played locally to study proportions, clothing silhouettes, and pose readability. The wrestlers' meshes and costume layouts are authored in this repository. Run python tools/make_fighters.py with Pillow to regenerate their head, singlet, trunks, and boot maps and the referee jersey.

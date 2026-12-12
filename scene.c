@@ -43,8 +43,12 @@ void scene_init(void)
         [RAMP]="rom:/ramp.sprite", [STAGE]="rom:/stage.sprite",
         [CROWD_0]="rom:/crowd-0.sprite", [CROWD_1]="rom:/crowd-1.sprite",
         [CROWD_2]="rom:/crowd-2.sprite", [GEAR_VOLT]="rom:/gear-volt.sprite",
-        [GEAR_ATLAS]="rom:/gear-atlas.sprite", [BOOTS]="rom:/boots.sprite",
-        [FACE_VOLT]="rom:/face-volt.sprite",[FACE_ATLAS]="rom:/face-atlas.sprite"
+        [GEAR_ATLAS]="rom:/gear-atlas.sprite",
+        [TRUNKS_VOLT]="rom:/trunks-volt.sprite",[TRUNKS_ATLAS]="rom:/trunks-atlas.sprite",
+        [BOOTS_VOLT]="rom:/boots-volt.sprite",[BOOTS_ATLAS]="rom:/boots-atlas.sprite",
+        [BOOTS]="rom:/boots.sprite",
+        [FACE_VOLT]="rom:/head-volt.sprite",[FACE_ATLAS]="rom:/head-atlas.sprite",
+        [REFEREE_SHIRT]="rom:/referee-shirt.sprite"
     };
     for (int i=1;i<MATERIAL_COUNT;++i) materials[i] = load_sprite(assets[i]);
     pictures[TITLE_ART] = load_sprite("rom:/title.sprite");
@@ -91,47 +95,62 @@ static ViewVertex clip_edge(ViewVertex a,ViewVertex b)
                         a.s+(b.s-a.s)*t,a.t+(b.t-a.t)*t,a.light+(b.light-a.light)*t};
 }
 
-static void submit(ViewVertex a, ViewVertex b, ViewVertex c, Material material, color_t color)
+typedef struct { float attributes[7]; unsigned outside; } ProjectedVertex;
+
+static ProjectedVertex project(ViewVertex p, float max_s, float max_t)
 {
-    if (used == TRIANGLE_LIMIT) return;
-    const ViewVertex vertices[]={a,b,c};
-    Triangle *triangle=&queue[used];
-    const float max_s=material == SOLID ? 0 : materials[material]->width-1;
-    const float max_t=material == SOLID ? 0 : materials[material]->height-1;
-    unsigned left=0,right=0,above=0,below=0,far=0;
-    for (int i=0;i<3;++i) {
-        const ViewVertex p=vertices[i];
-        const float reciprocal=1.0f/p.z;
-        float *out=triangle->v[i];
-        out[0]=160+cam_focal*p.x*reciprocal;
-        out[1]=cam_center_y-cam_focal*p.y*reciprocal;
-        out[2]=clampf((1.0f-near_clip*reciprocal)/(1.0f-near_clip/far_clip),0,1);
-        out[3]=p.s*max_s;
-        out[4]=p.t*max_t;
-        out[5]=reciprocal;
-        out[6]=p.light;
-        left+=out[0]<0;right+=out[0]>=WIDTH;
-        above+=out[1]<0;below+=out[1]>=HEIGHT;far+=p.z>=far_clip;
-    }
-    if(left==3||right==3||above==3||below==3||far==3)return;
-    const float *x=triangle->v[0], *y=triangle->v[1], *z=triangle->v[2];
+    enum { LEFT=1, RIGHT=2, TOP=4, BOTTOM=8, FAR=16 };
+    const float inv_w=1.0f/p.z;
+    const float x=160+cam_focal*p.x*inv_w;
+    const float y=cam_center_y-cam_focal*p.y*inv_w;
+    const float depth=clampf((1.0f-near_clip*inv_w)/(1.0f-near_clip/far_clip),0,1);
+    const unsigned outside=(x<0?LEFT:0) | (x>=WIDTH?RIGHT:0) |
+                           (y<0?TOP:0) | (y>=HEIGHT?BOTTOM:0) | (p.z>=far_clip?FAR:0);
+    return (ProjectedVertex){{x,y,depth,p.s*max_s,p.t*max_t,inv_w,p.light},outside};
+}
+
+static void submit(const ProjectedVertex *a, const ProjectedVertex *b, const ProjectedVertex *c,
+                   Material material, color_t color)
+{
+    if (used==TRIANGLE_LIMIT || (a->outside & b->outside & c->outside)) return;
+    const float *x=a->attributes, *y=b->attributes, *z=c->attributes;
     const float area=(y[0]-x[0])*(z[1]-x[1])-(y[1]-x[1])*(z[0]-x[0]);
-    if(fabsf(area)<0.16f)return;
+    if (fabsf(area)<0.16f) return;
+    Triangle *triangle=&queue[used];
+    memcpy(triangle->v[0],x,sizeof(triangle->v[0]));
+    memcpy(triangle->v[1],y,sizeof(triangle->v[1]));
+    memcpy(triangle->v[2],z,sizeof(triangle->v[2]));
     triangle->color=color;
     triangle->next=heads[material];
     heads[material]=(uint16_t)used++;
 }
 
-static void emit(const ViewVertex *poly,int size, Material material,color_t color)
+static void emit(const ViewVertex *poly, int size, Material material, color_t color)
 {
-    ViewVertex out[6];
-    int n=0;
-    for(int i=0;i<size;++i) {
-        const ViewVertex a=poly[(i+size-1)%size], b=poly[i];
-        if((a.z>=near_clip)!=(b.z>=near_clip))out[n++]=clip_edge(a,b);
-        if(b.z>=near_clip)out[n++]=b;
+    ViewVertex clipped[6];
+    const ViewVertex *visible=poly;
+    int count=size;
+    for (int i=0; i<size; ++i) {
+        if (poly[i].z>=near_clip) continue;
+        count=0;
+        for (int j=0; j<size; ++j) {
+            const ViewVertex a=poly[(j+size-1)%size], b=poly[j];
+            if ((a.z>=near_clip)!=(b.z>=near_clip)) clipped[count++]=clip_edge(a,b);
+            if (b.z>=near_clip) clipped[count++]=b;
+        }
+        visible=clipped;
+        break;
     }
-    for(int i=1;i+1<n;++i)submit(out[0],out[i],out[i+1],material,color);
+    if (count<3) return;
+    const float max_s=material==SOLID?0:materials[material]->width-1;
+    const float max_t=material==SOLID?0:materials[material]->height-1;
+    const ProjectedVertex first=project(visible[0],max_s,max_t);
+    ProjectedVertex previous=project(visible[1],max_s,max_t);
+    for (int i=2; i<count; ++i) {
+        const ProjectedVertex current=project(visible[i],max_s,max_t);
+        submit(&first,&previous,&current,material,color);
+        previous=current;
+    }
 }
 
 void scene_face(V3 a,V3 b,V3 c,color_t color)

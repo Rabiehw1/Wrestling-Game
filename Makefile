@@ -4,8 +4,9 @@ N64_ROM_ELFCOMPRESS ?= 0
 N64_MKDFS_ROOT = $(BUILD_DIR)/arena-assets
 include $(N64_INST)/include/n64.mk
 
-SOURCES := main.c match.c scene.c arena.c fighter.c sound.c
-SPRITES := $(patsubst assets/%.png,$(N64_MKDFS_ROOT)/%.sprite,$(wildcard assets/*.png))
+SOURCES := main.c match.c scene.c arena.c fighter.c fighter_mesh.c sound.c
+ARTWORK := $(filter-out assets/face-volt.png assets/face-atlas.png,$(wildcard assets/*.png))
+SPRITES := $(patsubst assets/%.png,$(N64_MKDFS_ROOT)/%.sprite,$(ARTWORK))
 SAMPLES := $(patsubst assets/%.pcm,$(N64_MKDFS_ROOT)/%.pcm,$(wildcard assets/*.pcm))
 
 all: wrestling-game.z64

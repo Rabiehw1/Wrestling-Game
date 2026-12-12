@@ -8,6 +8,7 @@
 #include "sound.h"
 
 enum { DISPLAY_FONT = 1, OPENING_MS = 3900, ENTRANCE_MS = 10300 };
+enum { MATCH_STEP_US = 16667, MAX_CATCH_UP_STEPS = 16 };
 
 typedef struct { V3 eye,target; float focal,center_y; } Camera;
 typedef enum { OPENING, ENTRANCE, MATCH } Segment;
@@ -47,22 +48,22 @@ static Wrestler entrance_actor(int player,float t,FighterDirection *direction)
     const float side=player?1:-1;
     if(t<5.2f){
         const float step=t*(player?7.6f:9.9f);
-        *direction=(FighterDirection){WALK_ON,-.68f+sinf(step*2)*.026f,0};
+        *direction=(FighterDirection){WALK_ON,-.68f+sinf(step*2)*.019f,0,t};
         return (Wrestler){.x=side*.39f,.z=-11.3f+6.7f*t/5.2f,
                          .angle=1.57f+sinf(t*2)*.12f,.step=step,.walk=1};
     }
     if(t<6.7f){
         const float travel=smooth((t-5.2f)/1.5f);
-        *direction=(FighterDirection){STEP_IN,-.68f*(1-travel),travel};
+        *direction=(FighterDirection){STEP_IN,-.68f*(1-travel),travel,t};
         return (Wrestler){.x=side*.39f,.z=-4.6f+travel*1.92f,
                          .angle=1.57f,.step=t*10,.walk=1};
     }
     const float walk=smooth((t-6.7f)/1.3f), pose=smooth((t-8.0f)/.7f);
     if(t<8)
-        *direction=(FighterDirection){WALK_ON,0,0};
+        *direction=(FighterDirection){WALK_ON,0,0,t};
     else
         *direction=(FighterDirection){player?ATLAS_STOMP:VOLT_SALUTE,0,
-                   player?pose*(.79f+.21f*sinf((t-8)*7)):pose};
+                   player?pose*(.79f+.21f*sinf((t-8)*7)):pose,t};
     return (Wrestler){.x=side*(.39f+walk*1.30f),.z=-2.68f+walk*.9f,
                       .angle=1.57f+side*walk*.52f,.step=t*9.1f,.walk=t<8?1:0};
 }
@@ -128,18 +129,37 @@ static Camera resting_camera(void)
     return (Camera){{1.36f,2.45f,4.54f},{0,1.00f,0},264,114};
 }
 
-static void track_match(Camera *camera,const Match *match)
+static void place_pin(Wrestler actors[FIGHTERS], int pinning)
 {
-    const Wrestler *a=&match->wrestler[0], *b=&match->wrestler[1];
+    Wrestler *cover=&actors[pinning], *down=&actors[1-pinning];
+    down->angle=atan2f(cover->z-down->z,cover->x-down->x);
+    const float front_x=cosf(down->angle), front_z=sinf(down->angle);
+    const float span=pinning==0?1.96f:1.85f;
+    const float limit=2.96f;
+
+    // Keep the defender's head and feet inside the ropes during the fall.
+    const float dx=front_x*span, dz=front_z*span;
+    down->x=clampf(down->x,-limit+fmaxf(0,dx),limit+fminf(0,dx));
+    down->z=clampf(down->z,-limit+fmaxf(0,dz),limit+fminf(0,dz));
+    const float shoulder_x=down->x-front_x*1.22f;
+    const float shoulder_z=down->z-front_z*1.22f;
+    const float side=shoulder_z*front_x-shoulder_x*front_z>0?-1:1;
+    cover->x=shoulder_x-front_z*.54f*side;
+    cover->z=shoulder_z+front_x*.54f*side;
+    cover->angle=atan2f(shoulder_z-cover->z,shoulder_x-cover->x);
+}
+
+static void track_match(Camera *camera, const Wrestler actors[FIGHTERS], int pinning)
+{
+    const Wrestler *a=&actors[0], *b=&actors[1];
     const float dx=b->x-a->x,dz=b->z-a->z;
-    const float mx=(a->x+b->x)*.5f, mz=(a->z+b->z)*.5f;
+    const float mx=(a->x+b->x)*.5f,mz=(a->z+b->z)*.5f;
     const float distance=sqrtf(dx*dx+dz*dz);
-    const float follow=clampf((distance-1.12f)*.36f,0,1.6f);
+    float extra=clampf((distance-1.12f)*.36f,0,1.6f);
     V3 aim=v3(mx,1.01f,mz);
-    float extra=follow;
-    if(match->pinning>=0){
-        const Wrestler *down=&match->wrestler[1-match->pinning];
-        aim=v3(mx+(down->x-mx)*.61f,.57f,mz+(down->z-mz)*.61f);
+    if (pinning>=0) {
+        const Wrestler *down=&actors[1-pinning];
+        aim=v3(down->x-cosf(down->angle)*.87f,.57f,down->z-sinf(down->angle)*.87f);
         extra+=.53f;
     }
     const V3 from=vadd(aim,v3(1.39f+extra*.18f,1.30f+extra*.25f,3.97f+extra*1.40f));
@@ -178,11 +198,13 @@ static void match_hud(const Match *match)
 
 static void render_match(const Match *match,Camera *camera,uint64_t now)
 {
-    track_match(camera,match);
+    Wrestler actors[FIGHTERS]={match->wrestler[0],match->wrestler[1]};
+    if (match->pinning>=0) place_pin(actors,match->pinning);
+    track_match(camera,actors,match->pinning);
     const float t=(now%60000)/1000.0f;
     scene_begin(camera->eye,camera->target,camera->focal,camera->center_y,RGBA32(10,16,30,255));
     arena_draw(-1,t);
-    const Wrestler *a=&match->wrestler[0],*b=&match->wrestler[1];
+    const Wrestler *a=&actors[0],*b=&actors[1];
     const float mid=(a->x+b->x)*.5f,z=(a->z+b->z)*.5f;
     referee_draw(clampf(mid-1.72f,-2.72f,2.72f),clampf(z-1.31f,-2.66f,2.6f),t,
                  match->pinning>=0?match->pin_frames:-1);
@@ -193,7 +215,7 @@ static void render_match(const Match *match,Camera *camera,uint64_t now)
     }
     for(int i=0;i<FIGHTERS;++i){
         FighterAction action=match->pinning<0?IN_RING:match->pinning==i?PIN_COVER:PINNED;
-        Wrestler actor=match->wrestler[i];
+        Wrestler actor=actors[i];
         float phase=0;
         if(clinch>=0){
             const Wrestler *other=&match->wrestler[1-i];
@@ -204,7 +226,7 @@ static void render_match(const Match *match,Camera *camera,uint64_t now)
             actor.x+=x*.14f*phase;
             actor.z+=z*.14f*phase;
         }
-        fighter_draw(&actor,i,(FighterDirection){action,0,phase});
+        fighter_draw(&actor,i,(FighterDirection){action,0,phase,t});
     }
     scene_flush();
     match_hud(match);
@@ -233,7 +255,10 @@ static void begin_entrance(Show *show,int player,uint64_t now)
 static void update_match(Match *match,Show *show,Input *input)
 {
     const uint64_t now=get_ticks_us();
-    for(int steps=0;now>=show->next_tick && steps<4;++steps){
+    // Preserve the match clock through slower render frames, with bounded catch-up.
+    const uint64_t budget=(MAX_CATCH_UP_STEPS-1)*MATCH_STEP_US;
+    if (now>show->next_tick+budget) show->next_tick=now-budget;
+    while (now>=show->next_tick) {
         const int energy[]={match->wrestler[0].energy,match->wrestler[1].energy};
         const int previous_winner=match->winner;
         match_update(match,input);
@@ -243,9 +268,8 @@ static void update_match(Match *match,Show *show,Input *input)
             input[i].strike=input[i].grapple=input[i].pin=input[i].reset=false;
         }
         if(previous_winner<0&&match->winner>=0)sound_bell();
-        show->next_tick+=16667;
+        show->next_tick+=MATCH_STEP_US;
     }
-    if(show->next_tick+66668<now)show->next_tick=now;
 }
 
 int main(void)
