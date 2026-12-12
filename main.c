@@ -160,10 +160,7 @@ static void roster_select(const Show *show)
         if (show->lineup[0]==i) caption(x+8,162,"P1");
         if (show->lineup[1]==i) caption(x+72,162,"P2");
     }
-    if (show->selecting==0)
-        caption(12,191,"Choose the first wrestler");
-    else
-        caption(12,191,"Choose the opponent");
+    rdpq_text_printf(NULL,DISPLAY_FONT,12,191,"Controller port %d plays this wrestler",show->selecting+1);
     caption(12,212,"D-pad / Stick Move     A Confirm");
     caption(12,227,"B Back                 START Fight");
     scene_end();
@@ -440,8 +437,16 @@ int main(void)
             for (int i=0; i<FIGHTERS; ++i) {
                 const joypad_inputs_t state=joypad_get_inputs((joypad_port_t)i);
                 const joypad_buttons_t hit=i?second:first;
-                input[i].x=state.stick_x/85.0f;
-                input[i].z=-state.stick_y/85.0f;
+                const int dpad_x=(int)state.btn.d_right-(int)state.btn.d_left;
+                const int dpad_z=(int)state.btn.d_down-(int)state.btn.d_up;
+                if (dpad_x || dpad_z) {
+                    const float scale=dpad_x && dpad_z?.70710678f:1.0f;
+                    input[i].x=dpad_x*scale;
+                    input[i].z=dpad_z*scale;
+                } else {
+                    input[i].x=state.stick_x/85.0f;
+                    input[i].z=-state.stick_y/85.0f;
+                }
                 input[i].strike|=hit.a; input[i].grapple|=hit.b;
                 input[i].pin|=hit.z; input[i].reset|=hit.start;
             }
