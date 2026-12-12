@@ -1,5 +1,6 @@
 #include "arena.h"
 #include "scene.h"
+#include "fighter_mesh.h"
 
 static const color_t white={255,255,255,255};
 static const color_t steel={111,126,145,255};
@@ -139,10 +140,10 @@ void arena_draw(int entrance,float time)
 
 void arena_effects(int wrestler,float time)
 {
-    const bool atlas=wrestler==1;
-    const color_t bright=atlas?RGBA32(255,196,91,255):RGBA32(138,232,255,255);
-    const color_t faint=atlas?RGBA32(158,55,27,255):RGBA32(42,119,189,255);
-    const float lift=atlas?2.10f:1.42f;
+    const bool atlas=wrestler==ATLAS_MODEL, flash=wrestler==RELAMPAGO_MODEL;
+    const color_t bright=flash?RGBA32(255,219,100,255):atlas?RGBA32(255,196,91,255):RGBA32(138,232,255,255);
+    const color_t faint=flash?RGBA32(202,64,70,255):atlas?RGBA32(158,55,27,255):RGBA32(42,119,189,255);
+    const float lift=flash?2.48f:atlas?2.10f:1.42f;
     for(int i=0;i<32;++i) {
         const float age=fmodf(time*(atlas?1.52f:1.82f)+i*.173f,1);
         const float side=i&1?1:-1;
@@ -154,7 +155,16 @@ void arena_effects(int wrestler,float time)
         scene_face(v3(x,y,z),v3(x+width,y-.11f,z+.03f),
                    v3(x-side*.092f,y-.23f,z+.065f),i%3?bright:faint);
     }
-    if(!atlas) {
+    if (flash && fmodf(time,.72f)<.13f) {
+        for (int side=-1; side<=1; side+=2) {
+            const V3 high=v3(side*1.44f,2.50f,-10.97f), bend=v3(side*1.04f,1.46f,-10.89f);
+            const V3 fork=v3(side*1.51f,1.60f,-10.84f), low=v3(side*.96f,.66f,-10.78f);
+            scene_bar(high,bend,.036f,bright);
+            scene_bar(bend,fork,.030f,bright);
+            scene_bar(fork,low,.026f,bright);
+        }
+    }
+    if(!atlas && !flash) {
         const float lead=-6.8f-sinf(time*2.1f)*3;
         for(int i=0;i<7;++i){
             const float x=-1.04f+i*.30f;

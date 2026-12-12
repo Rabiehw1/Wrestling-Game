@@ -9,7 +9,7 @@ typedef enum {
     SOLID, CANVAS_0, CANVAS_1, CANVAS_2, CANVAS_3, APRON, RAMP, STAGE, CROWD_0, CROWD_1, CROWD_2,
     GEAR_VOLT, GEAR_ATLAS, TRUNKS_VOLT, TRUNKS_ATLAS, BOOTS_VOLT, BOOTS_ATLAS, BOOTS, FACE_VOLT, FACE_ATLAS, REFEREE_SHIRT, MATERIAL_COUNT
 } Material;
-typedef enum { TITLE_ART, VOLT_PORTRAIT, ATLAS_PORTRAIT } Picture;
+typedef enum { TITLE_ART, VOLT_PORTRAIT, ATLAS_PORTRAIT, RELAMPAGO_PORTRAIT, PICTURE_COUNT } Picture;
 
 static inline V3 v3(float x, float y, float z) { return (V3){x,y,z}; }
 static inline V3 vadd(V3 a, V3 b) { return v3(a.x+b.x,a.y+b.y,a.z+b.z); }

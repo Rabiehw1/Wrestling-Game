@@ -80,13 +80,13 @@ class Model:
             raise ValueError("Expected one embedded GLB buffer")
         self.data = memoryview(data)[28+size:]
 
-    def accessor(self, index, vector):
+    def accessor(self, index, kind):
         a = self.doc["accessors"][index]
         v = self.doc["bufferViews"][a["bufferView"]]
         if "sparse" in a or v["buffer"] != 0:
             raise ValueError("The body import requires ordinary embedded accessors")
-        shape = 3 if vector else 1
-        if a["type"] != ("VEC3" if vector else "SCALAR"):
+        shape = {"SCALAR": 1, "VEC3": 3, "VEC4": 4, "MAT4": 16}[kind]
+        if a["type"] != kind:
             raise ValueError("Unexpected body accessor type")
         format_code = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
         dtype = np.dtype(format_code[a["componentType"]])
@@ -108,8 +108,8 @@ class Model:
             for part in self.doc["meshes"][node["mesh"]]["primitives"]:
                 if part.get("mode", 4) != 4 or "indices" not in part:
                     raise ValueError(f"Expected indexed triangles for {node['name']}")
-                vertices = self.accessor(part["attributes"]["POSITION"], True)
-                faces = self.accessor(part["indices"], False).reshape(-1, 3)
+                vertices = self.accessor(part["attributes"]["POSITION"], "VEC3")
+                faces = self.accessor(part["indices"], "SCALAR").reshape(-1, 3)
                 start = sum(map(len, pos))
                 tris.extend(faces.astype(np.int32) + start)
                 mats.extend([self.doc["materials"][part["material"]]["name"]] * len(faces))

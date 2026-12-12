@@ -17,3 +17,9 @@ The in-ring designs use the original portraits and face art in this repository. 
 Volt and Atlas use body geometry adapted from the supplied Relampago.glb. The import fits the torso, articulated limbs, boots, and pads to the game's existing poses, then applies each wrestler's face and palette. The original file remains an offline authoring input. To regenerate the geometry, run the following command with Python and NumPy from the repository root.
 
     python tools/import_relampago.py "path/to/Relampago.glb" assets/relampago_body.inc
+
+## Relampago's playable design
+
+Relampago uses the supplied rigged GLB's full red-and-gold costume, mask, and original materials. His guard, jab, clinch, recoil, and victory clips come from that file. Movement and pin poses use the shared match rig. The portrait is rendered from the supplied mesh. Run the following with Python, NumPy, and Pillow to rebuild the derived assets.
+
+    python tools/import_relampago_rig.py "path/to/Relampago-Rigged.glb" assets/relampago_rig.inc assets/portrait-relampago.png

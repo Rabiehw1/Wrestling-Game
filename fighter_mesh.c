@@ -458,3 +458,144 @@ void fighter_mesh_draw(FighterModel model, V3 origin, float heading, const Fight
     }
     head(&skull_frame,a,detail);
 }
+
+
+typedef enum {
+    RIG_ROOT, RIG_PELVIS, RIG_SPINE, RIG_HEAD,
+    RIG_ARM_R, RIG_FOREARM_R, RIG_HAND_R, RIG_ARM_L, RIG_FOREARM_L, RIG_HAND_L,
+    RIG_THIGH_R, RIG_SHIN_R, RIG_FOOT_R, RIG_THIGH_L, RIG_SHIN_L, RIG_FOOT_L,
+    RIG_BONES
+} RigBone;
+
+typedef struct {
+    int16_t x, y, z;
+    int8_t nx, ny, nz;
+    uint8_t bone;
+} RigVertex;
+
+typedef struct { uint16_t a, b, c; } RigTriangle;
+typedef struct {
+    const RigVertex *vertices;
+    const RigTriangle *faces;
+    uint16_t vertex_count, face_count;
+    color_t color;
+} RigPart;
+typedef struct {
+    const int16_t (*frames)[RIG_BONES][12];
+    unsigned count;
+} RigClip;
+
+#include "assets/relampago_rig.inc"
+
+static const float rig_unit=1/4096.0f;
+
+static Frame compose_frame(const Frame *outer, const Frame *inner)
+{
+    return (Frame){point(outer,inner->origin),vector(outer,inner->x),vector(outer,inner->y),vector(outer,inner->z)};
+}
+
+static V3 rig_center(RigBone bone)
+{
+    const int16_t *p=relampago_bind_centers[bone];
+    return vmul(v3(p[0],p[1],p[2]),rig_unit);
+}
+
+static Frame bone_frame(V3 root,V3 start,V3 end)
+{
+    const V3 axis=vnorm(vsub(end,start));
+    const V3 guide=fabsf(axis.z)<.96f?v3(0,0,1):v3(0,1,0);
+    const V3 side=vnorm(vsub(guide,vmul(axis,vdot(axis,guide))));
+    return (Frame){root,axis,vcross(side,axis),side};
+}
+
+static Frame rig_bone(const Frame *parent, RigBone bone, RigBone first, RigBone last,
+                      V3 target, V3 from, V3 to, bool stretch)
+{
+    const V3 start=rig_center(first), end=rig_center(last), rest=rig_center(bone);
+    const Frame source=bone_frame(rest,start,end);
+    Frame pose=bone_frame(target,from,to);
+    if (stretch) {
+        const V3 travel=vsub(to,from), held=vsub(end,start);
+        pose.x=vmul(pose.x,sqrtf(vdot(travel,travel)/vdot(held,held)));
+    }
+    Frame map={
+        target,
+        vector(&pose,v3(source.x.x,source.y.x,source.z.x)),
+        vector(&pose,v3(source.x.y,source.y.y,source.z.y)),
+        vector(&pose,v3(source.x.z,source.y.z,source.z.z)),
+    };
+    map.origin=vsub(map.origin,vector(&map,rest));
+    return compose_frame(parent,&map);
+}
+
+static void rig_pose(Frame bones[RIG_BONES],const Frame *world,const FighterPose *pose)
+{
+    const Frame lower=articulate(world,v3(0,0,0),v3(0,0,0),0,pose->fall);
+    const Frame upper=articulate(&lower,rig_center(RIG_PELVIS),v3(0,-pose->pelvis_drop,0),pose->twist,pose->lean);
+    bones[RIG_ROOT]=lower;
+    bones[RIG_PELVIS]=upper;
+    bones[RIG_SPINE]=upper;
+    bones[RIG_HEAD]=articulate(&upper,rig_center(RIG_HEAD),v3(0,0,0),pose->head_turn,-pose->lean*.34f);
+    for (int i=0; i<2; ++i) {
+        const FighterSide *side=&pose->sides[i];
+        const RigBone arm=i==0?RIG_ARM_L:RIG_ARM_R, thigh=i==0?RIG_THIGH_L:RIG_THIGH_R;
+        const RigBone fore=arm+1, hand=arm+2, shin=thigh+1, foot=thigh+2;
+        const V3 shoulder=side->shoulder, elbow=side->elbow, wrist=side->wrist;
+        const V3 hip=side->hip, knee=side->knee, held=rig_center(foot);
+        const V3 ankle=vadd(side->ankle,v3(0,held.y-.145f,0));
+        bones[arm]=rig_bone(&upper,arm,arm,fore,shoulder,shoulder,elbow,true);
+        bones[fore]=rig_bone(&upper,fore,fore,hand,elbow,elbow,wrist,true);
+        bones[hand]=rig_bone(&upper,hand,fore,hand,wrist,elbow,wrist,false);
+        bones[thigh]=rig_bone(&lower,thigh,thigh,shin,hip,hip,knee,true);
+        bones[shin]=rig_bone(&lower,shin,shin,foot,knee,knee,ankle,true);
+        bones[foot]=articulate(&lower,held,vsub(ankle,held),0,side->toe_angle);
+    }
+}
+
+static void rig_clip(Frame bones[RIG_BONES],const Frame *world,RelampagoClip clip,float time)
+{
+    const RigClip *sample=&relampago_clips[clip];
+    const float play=clampf(time,0,1)*(sample->count-1);
+    const unsigned step=(unsigned)play;
+    const unsigned next=step+1<sample->count?step+1:step;
+    const float alpha=play-step;
+    for (int bone=0; bone<RIG_BONES; ++bone) {
+        float m[12];
+        for (int k=0; k<12; ++k) {
+            const int16_t a=sample->frames[step][bone][k], b=sample->frames[next][bone][k];
+            m[k]=(a+alpha*(b-a))*rig_unit;
+        }
+        const Frame transform={v3(m[3],m[7],m[11]),v3(m[0],m[4],m[8]),
+                               v3(m[1],m[5],m[9]),v3(m[2],m[6],m[10])};
+        bones[bone]=compose_frame(world,&transform);
+    }
+}
+
+void relampago_mesh_draw(V3 origin,float heading,const FighterPose *pose,RelampagoClip clip,float phase)
+{
+    const Frame world=frame_at(origin,v3(1,1,1),heading,0);
+    Frame bones[RIG_BONES];
+    if (clip==RELAMPAGO_PROCEDURAL) rig_pose(bones,&world,pose);
+    else rig_clip(bones,&world,clip,phase);
+
+    BodyBinding light[RIG_BONES];
+    for (int i=0; i<RIG_BONES; ++i) light[i]=bind_part(bones[i],bones[i]);
+    static SceneVertex vertices[RIG_MAX_VERTICES];
+    for (int part=0; part<COUNT(relampago_parts); ++part) {
+        const RigPart *group=&relampago_parts[part];
+        for (int i=0; i<group->vertex_count; ++i) {
+            const RigVertex *v=&group->vertices[i];
+            const BodyBinding *joint=&light[v->bone];
+            const V3 normal=v3(v->nx,v->ny,v->nz);
+            const V3 model=vmul(v3(v->x,v->y,v->z),rig_unit);
+            const float shade=.63f+.39f*fmaxf(0,vdot(normal,joint->key))+.18f*fmaxf(0,vdot(normal,joint->fill));
+            vertices[i]=(SceneVertex){point(&joint->geometry,model),0,0,shade};
+        }
+        for (int i=0; i<group->face_count; ++i) {
+            const RigTriangle f=group->faces[i];
+            const SceneVertex *a=&vertices[f.a], *b=&vertices[f.b], *c=&vertices[f.c];
+            const V3 normal=vcross(vsub(b->position,a->position),vsub(c->position,a->position));
+            if (scene_visible(normal,a->position)) scene_triangle(a,b,c,SOLID,group->color);
+        }
+    }
+}

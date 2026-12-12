@@ -20,7 +20,7 @@ static V3 cam_eye, cam_forward, cam_right, cam_up;
 static float cam_focal, cam_center_y;
 static surface_t zbuffer;
 static sprite_t *materials[MATERIAL_COUNT];
-static sprite_t *pictures[3];
+static sprite_t *pictures[PICTURE_COUNT];
 
 static sprite_t *load_sprite(const char *path)
 {
@@ -54,6 +54,7 @@ void scene_init(void)
     pictures[TITLE_ART] = load_sprite("rom:/title.sprite");
     pictures[VOLT_PORTRAIT] = load_sprite("rom:/portrait-volt.sprite");
     pictures[ATLAS_PORTRAIT] = load_sprite("rom:/portrait-atlas.sprite");
+    pictures[RELAMPAGO_PORTRAIT] = load_sprite("rom:/portrait-relampago.sprite");
 }
 
 void scene_begin(V3 eye, V3 target, float focal, float center_y, color_t background)

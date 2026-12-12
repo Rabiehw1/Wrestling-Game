@@ -5,18 +5,21 @@
 
 typedef struct { const int16_t *data; int count; } Sample;
 typedef struct { int clip, position; } Voice;
-static Sample samples[7];
+enum { BELL_EFFECT=SCORE_COUNT, STRIKE_EFFECT, SLAM_EFFECT, SAMPLE_COUNT };
+static Sample samples[SAMPLE_COUNT];
 static Voice music = {-1,0}, tail = {-1,0}, effects[3];
 static int newest, fade;
 enum { CROSSFADE = 3800 };
 
 void sound_init(void)
 {
-    static const char *const paths[]={
-        "rom:/opening.pcm","rom:/volt.pcm","rom:/atlas.pcm","rom:/crowd.pcm",
-        "rom:/bell.pcm","rom:/strike.pcm","rom:/slam.pcm"
+    static const char *const paths[SAMPLE_COUNT]={
+        [OPENING_SCORE]="rom:/opening.pcm", [VOLT_SCORE]="rom:/volt.pcm",
+        [ATLAS_SCORE]="rom:/atlas.pcm", [RELAMPAGO_SCORE]="rom:/relampago.pcm",
+        [CROWD_LOOP]="rom:/crowd.pcm", [BELL_EFFECT]="rom:/bell.pcm",
+        [STRIKE_EFFECT]="rom:/strike.pcm", [SLAM_EFFECT]="rom:/slam.pcm"
     };
-    for(int i=0;i<7;++i) {
+    for(int i=0;i<SAMPLE_COUNT;++i) {
         int bytes=0;
         samples[i].data=asset_load(paths[i],&bytes);
         assertf(samples[i].data && bytes>0 && bytes%2==0,"Missing audio clip %s",paths[i]);
@@ -40,8 +43,8 @@ static void play(int clip)
     newest=(newest+1)%3;
 }
 
-void sound_bell(void) { play(4); }
-void sound_hit(bool heavy) { play(heavy?6:5); }
+void sound_bell(void) { play(BELL_EFFECT); }
+void sound_hit(bool heavy) { play(heavy?SLAM_EFFECT:STRIKE_EFFECT); }
 
 static int mix_one(Voice *voice, bool loops)
 {

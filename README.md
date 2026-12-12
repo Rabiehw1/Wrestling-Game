@@ -1,13 +1,14 @@
 # Wrestling Game
 
-An original 3D Nintendo 64 wrestling game. This build stages a local two-player match at Breakwater Arena.
+An original 3D Nintendo 64 wrestling game. Choose from three wrestlers for a local two-player match at Breakwater Arena.
 
 ## Controls
 
-- During the opening, **A** goes to the entrances and **Start** goes straight to the match.
-- During an entrance, **B** pauses the scene and opens the wrestler's bio. **A** advances. **Start** skips to the match.
-- Analog stick moves. **A** strikes and **B** grapples at close range. **Z** pins a downed opponent.
-- The defender can kick out with **B** while they have energy. **Start** restarts the match.
+- On the title screen, **Start** opens the roster and **A** starts the entrance showcase.
+- On the roster, use the **D-pad** or **analog stick** and press **A** to pick each player. Either controller can make both picks. Press **Start** to fight with the displayed lineup.
+- During an entrance, **B** opens or closes the wrestler's bio, and **A** advances. **Start** skips the entrances.
+- In the ring, the **analog stick** moves, **A** strikes, **B** grapples at close range, and **Z** pins a downed opponent. The defender can kick out with **B** while they have energy.
+- **Start** restarts the same matchup. After a victory, **B** returns to the roster.
 
 ## Build
 
@@ -17,7 +18,7 @@ The arena uses depth-buffered geometry, texture tiles for the audience and ring,
 
 ## Wrestlers and entrances
 
-Each wrestler has an automatic entrance. Press **B** to pause it and read the bio, **A** to advance to the next wrestler, or **Start** to go straight to the match.
+The showcase plays all three entrances. Confirm both wrestlers in the roster to watch the selected matchup's entrances before the bell.
 
 ### Volt Mercer
 
@@ -34,3 +35,11 @@ Volt learned to wrestle on a canvas strapped down between cargo cranes. He worke
 Atlas was a kiln foreman before he wrestled professionally. When the shuttered plant threatened to take the union hall with it, he organized a benefit match and offered to headline it himself. He learned to wrestle from retired workers in that hall and used his first professional purse to repair the roof. He still bills every hometown appearance as a night shift.
 
 **The Furnace Walks.** The ring goes dark red, orange spark columns rise around the ropes, and Atlas walks through the center before raising his arms for the camera.
+
+### Relampago
+
+**Puerto Rayo · 214 lb · Lightning Jab**
+
+Relampago grew up running lights at a neighborhood ring. An empty card gave him his first match. He designed his red-and-gold mask after the ring's old marquee and kept the colors when he joined Breakwater.
+
+**Flash of Lightning.** Gold sparks and lightning frame the ramp. Relampago steps through the ropes and raises both hands as the arena lights come up.

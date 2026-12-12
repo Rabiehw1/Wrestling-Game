@@ -72,6 +72,8 @@ static Targets targets(const Wrestler *w, FighterDirection d, int side)
     Targets t=neutral_targets(w,d,side);
     switch (d.action) {
     case WALK_ON:
+    case SHOWBOAT:
+    case CELEBRATE:
         break;
     case STEP_IN: {
         const float duck=sinf(d.phase*pi);
@@ -181,6 +183,8 @@ static FighterPose build_pose(const Wrestler *w, FighterDirection d, bool atlas)
         break;
     case WALK_ON:
     case PINNED:
+    case SHOWBOAT:
+    case CELEBRATE:
         break;
     }
     const float fallen=fall_amount(w,d.action);
@@ -219,14 +223,47 @@ static void shadow(float x, float z, float facing, float fall, bool atlas)
     }
 }
 
-void fighter_draw(const Wrestler *w, int player, FighterDirection direction)
+static RelampagoClip relampago_action(const Wrestler *w, FighterDirection d, float *phase)
 {
-    const bool atlas=player==1;
+    if (d.action==SHOWBOAT || d.action==CELEBRATE) {
+        *phase=d.phase;
+        return RELAMPAGO_VICTORY;
+    }
+    if (d.action==CLINCH_ATTACK || (d.action==IN_RING && w->swing && w->move==GRAPPLE_MOVE)) {
+        *phase=(28-w->swing)/28.0f;
+        return RELAMPAGO_CLINCH;
+    }
+    if (d.action==IN_RING) {
+        if (w->swing && w->move==STRIKE_MOVE) {
+            *phase=(16-w->swing)/16.0f;
+            return RELAMPAGO_JAB;
+        }
+        if (w->recovery && w->recovery<=13 && w->energy>0) {
+            *phase=(13-w->recovery)/13.0f;
+            return RELAMPAGO_RECOIL;
+        }
+        if (!w->recovery && w->walk<.07f) {
+            *phase=fmodf(d.time,2.29f)/2.29f;
+            return RELAMPAGO_GUARD;
+        }
+    }
+    return RELAMPAGO_PROCEDURAL;
+}
+
+void fighter_draw(const Wrestler *w, FighterModel model, FighterDirection direction)
+{
+    const bool atlas=model==ATLAS_MODEL;
     const FighterPose pose=build_pose(w,direction,atlas);
     const float fall=-pose.fall/1.52f;
     if (direction.lift>=0) shadow(w->x,w->z,w->angle,fall,atlas);
     const V3 origin=v3(w->x,direction.lift+fall*.245f,w->z);
-    fighter_mesh_draw(atlas?ATLAS_MODEL:VOLT_MODEL,origin,w->angle,&pose);
+    if (model==RELAMPAGO_MODEL) {
+        float phase=0;
+        const RelampagoClip clip=relampago_action(w,direction,&phase);
+        relampago_mesh_draw(origin,w->angle,&pose,clip,phase);
+    } else {
+        fighter_mesh_draw(model,origin,w->angle,&pose);
+    }
 }
 
 void referee_draw(float x, float z, float time, int count)

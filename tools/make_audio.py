@@ -91,3 +91,4 @@ bell = (tone(725,t)+.7*tone(1180,t)+.43*tone(1918,t)+.17*noise(t)*np.exp(-t/.022
 write("bell",bell)
 write("strike",.68*snare())
 write("slam",1.12*kick()+np.pad(.22*snare(),(0,len(kick())-len(snare()))))
+theme("relampago", 152, [38,50,45,57,0,53,50,45,36,48,43,55,47,0,45,50], False)
