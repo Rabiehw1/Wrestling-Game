@@ -1,11 +1,27 @@
 N64_INST ?= /opt/libdragon
 BUILD_DIR := build
 N64_ROM_ELFCOMPRESS ?= 0
+N64_MKDFS_ROOT = $(BUILD_DIR)/arena-assets
 include $(N64_INST)/include/n64.mk
 
+SOURCES := main.c match.c scene.c arena.c fighter.c sound.c
+SPRITES := $(patsubst assets/%.png,$(N64_MKDFS_ROOT)/%.sprite,$(wildcard assets/*.png))
+SAMPLES := $(patsubst assets/%.pcm,$(N64_MKDFS_ROOT)/%.pcm,$(wildcard assets/*.pcm))
+
 all: wrestling-game.z64
-$(BUILD_DIR)/wrestling-game.elf: $(BUILD_DIR)/main.o $(BUILD_DIR)/match.o
+$(BUILD_DIR)/wrestling-game.elf: $(SOURCES:%.c=$(BUILD_DIR)/%.o)
+$(BUILD_DIR)/wrestling-game.dfs: $(SPRITES) $(SAMPLES)
 wrestling-game.z64: N64_ROM_TITLE = "Wrestling Game"
+wrestling-game.z64: $(BUILD_DIR)/wrestling-game.dfs
+
+$(N64_MKDFS_ROOT)/%.sprite: assets/%.png
+	@mkdir -p $(dir $@)
+	@echo "    [SPRITE] $@"
+	$(N64_MKSPRITE) --format RGBA16 --dither ORDERED --compress 0 -o $(dir $@) "$<"
+
+$(N64_MKDFS_ROOT)/%.pcm: assets/%.pcm
+	@mkdir -p $(dir $@)
+	cp "$<" "$@"
 
 clean:
 	rm -rf $(BUILD_DIR) wrestling-game.z64

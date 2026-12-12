@@ -1,0 +1,9 @@
+#pragma once
+#include <stdbool.h>
+
+typedef enum { OPENING_SCORE, VOLT_SCORE, ATLAS_SCORE, CROWD_LOOP } Score;
+void sound_init(void);
+void sound_score(Score score);
+void sound_bell(void);
+void sound_hit(bool heavy);
+void sound_tick(void);

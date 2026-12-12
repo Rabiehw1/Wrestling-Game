@@ -2,10 +2,12 @@
 #include <stdbool.h>
 
 enum { FIGHTERS = 2 };
+typedef enum { NO_MOVE, STRIKE_MOVE, GRAPPLE_MOVE } WrestlerMove;
 typedef struct { float x, z; bool strike, grapple, pin, reset; } Input;
 typedef struct {
-    float x, z, angle, step;
+    float x, z, angle, step, walk;
     int energy, recovery, swing;
+    WrestlerMove move;
 } Wrestler;
 typedef struct {
     Wrestler wrestler[FIGHTERS];

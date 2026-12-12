@@ -1,18 +1,19 @@
 # Wrestling Game
 
-An original 3D Nintendo 64 wrestling game. The first milestone is a local two-player match in one arena.
+An original 3D Nintendo 64 wrestling game. This build stages a local two-player match at Breakwater Arena.
 
-## Prototype controls
+## Controls
 
-- Analog stick moves. A strikes and B grapples at close range.
-- Z pins a downed opponent. The defender can kick out with B while they have energy.
-- Start restarts the match.
+- During the opening, **A** goes to the entrances and **Start** goes straight to the match.
+- During an entrance, **B** pauses the scene and opens the wrestler's bio. **A** advances. **Start** skips to the match.
+- Analog stick moves. **A** strikes and **B** grapples at close range. **Z** pins a downed opponent.
+- The defender can kick out with **B** while they have energy. **Start** restarts the match.
 
 ## Build
 
-From a libdragon toolchain shell, run `make` at the repository root. The build targets `wrestling-game.z64` for Reality.
+In a libdragon toolchain shell, run `make` at the repository root. The output is `wrestling-game.z64`. Windows playback was tested with Reality v0.1.32. The build packages an uncompressed boot payload and uncompressed textures for that emulator.
 
-The procedural geometry is an original visual blockout. It establishes the ring dimensions, match camera, and wrestler silhouettes. The target for final art is a detailed, textured late-N64 arena and distinct animated wrestler models. No commercial assets are used.
+The arena uses depth-buffered geometry, texture tiles for the audience and ring, articulated low-poly wrestlers, and a tracking match camera. The cinematic sequences use the same arena as the match. See [asset provenance](assets/README.md) for the original art and audio.
 
 ## Wrestlers and entrances
 

@@ -31,13 +31,15 @@ void match_update(Match *match, const Input input[FIGHTERS])
     }
     for (int i = 0; i < FIGHTERS; ++i) {
         Wrestler *w = &match->wrestler[i];
-        if (w->swing) --w->swing;
+        if (w->swing && --w->swing == 0) w->move = NO_MOVE;
+        w->walk *= .78f;
         if (w->recovery) { --w->recovery; continue; }
         const float speed = hypotf(input[i].x,input[i].z);
         if (speed > 0.12f) {
             w->x = clamp(w->x + input[i].x * 0.047f / fmaxf(1,speed), -2.8f, 2.8f);
             w->z = clamp(w->z + input[i].z * 0.047f / fmaxf(1,speed), -2.8f, 2.8f);
             w->step += speed * 0.2f;
+            w->walk = fminf(1.0f,speed);
             w->angle = atan2f(input[i].z,input[i].x);
         }
     }
@@ -62,6 +64,7 @@ void match_update(Match *match, const Input input[FIGHTERS])
         if (input[i].grapple && !input[i].strike && !grapple) continue;
         w->angle = atan2f(opponent->z-w->z, opponent->x-w->x);
         w->swing = grapple ? 28 : 16;
+        w->move = grapple ? GRAPPLE_MOVE : STRIKE_MOVE;
         opponent->energy = (int)clamp(opponent->energy - (grapple ? 20 : 9), 0, 100);
         opponent->recovery = grapple || !opponent->energy ? 62 : 13;
     }
