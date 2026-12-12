@@ -2,11 +2,16 @@
 #include <math.h>
 #include <stdlib.h>
 #include "match.h"
+#include "roster.h"
 
 typedef struct { float x, y, z; } Vec;
 typedef struct { float point[3][2], depth; color_t color; } Triangle;
 static Triangle triangles[2048];
 static size_t count;
+static float camera_x, camera_z, camera_zoom = 1, camera_y = 132;
+
+enum { ENTRANCE_MS = 6000, DISPLAY_FONT = 1 };
+typedef struct { int wrestler; uint64_t started, paused; bool bio; } Presentation;
 
 static void triangle(Vec a, Vec b, Vec c, color_t color)
 {
@@ -16,10 +21,10 @@ static void triangle(Vec a, Vec b, Vec c, color_t color)
     t->depth = 0;
     t->color = color;
     for (int i=0; i<3; ++i) {
-        const Vec v = vertex[i];
+        const Vec v = {vertex[i].x-camera_x, vertex[i].y, vertex[i].z-camera_z};
         const float depth = 13.0f + 0.84f*v.z - 0.54f*v.y;
-        t->point[i][0] = 160 + 252*v.x/depth;
-        t->point[i][1] = 132 + 252*(1.12f - 0.54f*v.z - 0.84f*v.y)/depth;
+        t->point[i][0] = 160 + 252*camera_zoom*v.x/depth;
+        t->point[i][1] = camera_y + 252*camera_zoom*(1.12f - 0.54f*v.z - 0.84f*v.y)/depth;
         t->depth += depth;
     }
 }
@@ -102,7 +107,7 @@ static void body(const Wrestler *w, Vec center, Vec scale, color_t color)
         }
 }
 
-static void wrestler(const Wrestler *w, int player)
+static void wrestler(const Wrestler *w, int player, float salute)
 {
     const color_t skin = player ? RGBA32(162,103,72,255) : RGBA32(212,151,111,255);
     const color_t gear = player ? RGBA32(219,81,42,255) : RGBA32(36,147,182,255);
@@ -116,8 +121,8 @@ static void wrestler(const Wrestler *w, int player)
         const float strike=w->swing && side==1 ? 0.33f : 0;
         body(w,(Vec){stride,0.54f,side*0.18f},(Vec){0.15f,0.35f,0.14f},skin);
         body(w,(Vec){stride+0.06f,0.20f,side*0.18f},(Vec){0.20f,0.22f,0.13f},boot);
-        body(w,(Vec){0,1.23f,side*0.35f},(Vec){0.15f,0.28f,0.13f},skin);
-        body(w,(Vec){0.13f+strike,0.98f+strike,side*0.40f},(Vec){0.18f,0.13f,0.11f},gear);
+        body(w,(Vec){0,1.23f+salute*0.16f,side*0.35f},(Vec){0.15f,0.28f,0.13f},skin);
+        body(w,(Vec){0.13f+strike,0.98f+strike+salute*0.75f,side*(0.40f+salute*0.12f)},(Vec){0.18f,0.13f,0.11f},gear);
     }
 }
 
@@ -147,8 +152,8 @@ static void render(const Match *match)
     arena();
     draw_triangles();
     posts_and_ropes();
-    wrestler(&match->wrestler[0],0);
-    wrestler(&match->wrestler[1],1);
+    wrestler(&match->wrestler[0],0,0);
+    wrestler(&match->wrestler[1],1,0);
     draw_triangles();
     rdpq_set_mode_fill(RGBA32(51,55,68,255));
     rdpq_fill_rectangle(12,13,114,21);
@@ -164,16 +169,125 @@ static void render(const Match *match)
     rdpq_detach_show();
 }
 
+static void caption(int x, int y, const char *text)
+{
+    rdpq_text_print(NULL, DISPLAY_FONT, x, y, text);
+}
+
+static void entrance_effects(int player, float t)
+{
+    const color_t beam = player ? RGBA32(93,40,31,255) : RGBA32(32,55,87,255);
+    const color_t spark = player ? RGBA32(255,177,65,255) : RGBA32(142,227,255,255);
+    for (int i = 0; i < 4; ++i) {
+        const float end = -3.0f + 2.0f*i + sinf(t*2.3f+i)*0.8f;
+        triangle((Vec){end,0.02f,-2.6f}, (Vec){end+0.7f,0.02f,-2.6f},
+                 (Vec){end*0.4f,4.1f,-4.0f},beam);
+    }
+    for (int i = 0; i < 28; ++i) {
+        const float life = fmodf(t*0.9f + (i%7)*0.14f,1);
+        const float side = i%2 ? -1.0f : 1.0f;
+        const float x = side*(2.0f+(i%4)*0.28f + life*0.65f);
+        const float y = 0.06f + (player ? 3.6f : 2.35f)*sinf(life*3.14159f);
+        const float z = -2.86f + life*1.15f;
+        triangle((Vec){x,y,z},(Vec){x+0.085f,y+0.10f,z},
+                 (Vec){x+side*0.17f,y+0.34f,z},spark);
+    }
+}
+
+static void render_entrance(const Presentation *show, uint64_t elapsed)
+{
+    const int player = show->wrestler;
+    const WrestlerProfile *profile = &profiles[player];
+    const float t = elapsed/1000.0f;
+    const float arrival = fminf(1.0f, t/3.1f);
+    const float pose = fminf(1.0f, fmaxf(0.0f,t-3.1f)*2.0f);
+    Wrestler actor = {.x=(player ? 1 : -1)*(1.5f-arrival*1.3f),
+                     .z=-2.9f+arrival*2.15f, .angle=1.5708f,
+                     .step=arrival*21.0f};
+    if (pose > 0) {
+        actor.step = 0;
+        actor.angle += sinf((t-3.1f)*1.8f)*0.35f;
+    }
+    camera_x = actor.x*(1.0f-arrival)*0.35f;
+    camera_z = -0.2f + arrival*0.55f;
+    camera_zoom = 1.2f + arrival*0.53f;
+    camera_y = 108;
+    rdpq_attach(display_get(),NULL);
+    rdpq_clear(player ? RGBA32(34,13,20,255) : RGBA32(9,18,39,255));
+    rdpq_set_mode_standard();
+    rdpq_mode_combiner(RDPQ_COMBINER_FLAT);
+    arena();
+    draw_triangles();
+    entrance_effects(player,t);
+    draw_triangles();
+    posts_and_ropes();
+    wrestler(&actor,player,pose);
+    draw_triangles();
+    camera_x = camera_z = 0;
+    camera_zoom = 1;
+    camera_y = 132;
+
+    rdpq_set_mode_fill(RGBA32(16,17,26,255));
+    rdpq_fill_rectangle(13,13,307,54);
+    rdpq_fill_rectangle(13,show->bio ? 143 : 189,307,229);
+    rdpq_set_fill_color(player ? RGBA32(245,106,49,255) : RGBA32(62,197,240,255));
+    rdpq_fill_rectangle(13,13,17,54);
+    rdpq_fill_rectangle(13,show->bio ? 143 : 189,307,show->bio ? 146 : 192);
+
+    caption(23, 24, profile->entrance);
+    caption(23, 37, profile->name);
+    caption(23, 49, profile->billing);
+    if (show->bio) {
+        caption(24,156,profile->signature);
+        for (int i=0;i<4;++i) caption(24,170+i*11,profile->story[i]);
+        caption(24,222,"B Resume    A Next    START Match");
+    } else {
+        caption(24,204,profile->signature);
+        caption(24,220,"B Bio       A Next    START Match");
+    }
+    rdpq_detach_show();
+}
+
 int main(void)
 {
     Match match;
+    Presentation show = {0};
     match_reset(&match);
     display_init(RESOLUTION_320x240,DEPTH_16_BPP,3,GAMMA_NONE,FILTERS_RESAMPLE);
     rdpq_init();
+    rdpq_text_register_font(DISPLAY_FONT, rdpq_font_load_builtin(FONT_BUILTIN_DEBUG_VAR));
     joypad_init();
+    show.started = get_ticks_ms();
     while (true) {
         Input input[FIGHTERS];
         joypad_poll();
+        if (show.wrestler < FIGHTERS) {
+            const joypad_buttons_t first = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+            const joypad_buttons_t second = joypad_get_buttons_pressed(JOYPAD_PORT_2);
+            if (first.start || second.start) {
+                show.wrestler = FIGHTERS;
+            } else {
+                const uint64_t now = get_ticks_ms();
+                if (first.b || second.b) {
+                    if (show.bio) show.started += now - show.paused;
+                    else show.paused = now;
+                    show.bio = !show.bio;
+                }
+                uint64_t elapsed = (show.bio ? show.paused : now) - show.started;
+                if (first.a || second.a || elapsed >= ENTRANCE_MS) {
+                    ++show.wrestler;
+                    show.started = now;
+                    show.bio = false;
+                    elapsed = 0;
+                }
+                if (show.wrestler < FIGHTERS) {
+                    render_entrance(&show,elapsed);
+                    continue;
+                }
+            }
+            render(&match);
+            continue;
+        }
         for (int i=0;i<FIGHTERS;++i) {
             const joypad_port_t port=(joypad_port_t)i;
             const joypad_inputs_t state=joypad_get_inputs(port);

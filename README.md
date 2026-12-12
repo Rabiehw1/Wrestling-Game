@@ -13,3 +13,23 @@ An original 3D Nintendo 64 wrestling game. The first milestone is a local two-pl
 From a libdragon toolchain shell, run `make` at the repository root. The build targets `wrestling-game.z64` for Reality.
 
 The procedural geometry is an original visual blockout. It establishes the ring dimensions, match camera, and wrestler silhouettes. The target for final art is a detailed, textured late-N64 arena and distinct animated wrestler models. No commercial assets are used.
+
+## Wrestlers and entrances
+
+Each wrestler has an automatic entrance. Press **B** to pause it and read the bio, **A** to advance to the next wrestler, or **Start** to go straight to the match.
+
+### Volt Mercer
+
+**Breakwater Docks · 236 lb · Signature move concept: Circuit Breaker**
+
+Volt learned to wrestle on a canvas strapped down between cargo cranes. He worked as a shipyard rigger by day and fought for the dockworkers' recreation league on night shifts. When the league's first paid show lost power, the crane operators swung their work lights over the ring. Volt won under those beams and has refused a normal entrance ever since.
+
+**Blackout at the Breakwater.** The arena falls into deep blue. Crane-like spotlights sweep the canvas, blue sparks fire along the ropes, and the camera pushes in as Volt raises both fists.
+
+### Atlas Cinder
+
+**Redglass Ridge · 288 lb · Signature move concept: Furnace Drop**
+
+Atlas was a kiln foreman before he wrestled professionally. When the shuttered plant threatened to take the union hall with it, he organized a benefit match and offered to headline it himself. He learned to wrestle from retired workers in that hall and used his first professional purse to repair the roof. He still bills every hometown appearance as a night shift.
+
+**The Furnace Walks.** The ring goes dark red, orange spark columns rise around the ropes, and Atlas walks through the center before raising his arms for the camera.
