@@ -159,6 +159,17 @@ void scene_face(V3 a,V3 b,V3 c,color_t color)
     emit(points,3,SOLID,color);
 }
 
+void scene_triangle(const SceneVertex *a, const SceneVertex *b, const SceneVertex *c,
+                    Material material, color_t tint)
+{
+    const ViewVertex points[]={
+        view(a->position,a->u,a->v,a->light),
+        view(b->position,b->u,b->v,b->light),
+        view(c->position,c->u,c->v,c->light),
+    };
+    emit(points,3,material,tint);
+}
+
 void scene_quad_lit(V3 a,V3 b,V3 c,V3 d,Material material,color_t tint,
                     float s0,float t0,float s1,float t1,const float light[4])
 {

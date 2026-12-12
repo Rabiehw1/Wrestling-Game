@@ -4,6 +4,7 @@
 #include <math.h>
 
 typedef struct { float x, y, z; } V3;
+typedef struct { V3 position; float u, v, light; } SceneVertex;
 typedef enum {
     SOLID, CANVAS_0, CANVAS_1, CANVAS_2, CANVAS_3, APRON, RAMP, STAGE, CROWD_0, CROWD_1, CROWD_2,
     GEAR_VOLT, GEAR_ATLAS, TRUNKS_VOLT, TRUNKS_ATLAS, BOOTS_VOLT, BOOTS_ATLAS, BOOTS, FACE_VOLT, FACE_ATLAS, REFEREE_SHIRT, MATERIAL_COUNT
@@ -28,6 +29,8 @@ void scene_begin(V3 eye, V3 target, float focal, float center_y, color_t backgro
 void scene_flush(void);
 void scene_end(void);
 void scene_face(V3 a, V3 b, V3 c, color_t color);
+void scene_triangle(const SceneVertex *a, const SceneVertex *b, const SceneVertex *c,
+                    Material material, color_t tint);
 void scene_quad(V3 a, V3 b, V3 c, V3 d, Material material, color_t tint);
 void scene_quad_uv(V3 a, V3 b, V3 c, V3 d, Material material, color_t tint,
                    float s0, float t0, float s1, float t1);

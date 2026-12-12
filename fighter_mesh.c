@@ -24,21 +24,21 @@ typedef struct {
     V3 scale;
     Material top, trunks, boots, face;
     color_t skin, tape, fist, leather, sole;
-    float muscle;
+
 } Appearance;
 
 static const Appearance appearances[] = {
     [VOLT_MODEL] = {
         {1.00f,1.00f,1.00f}, GEAR_VOLT, TRUNKS_VOLT, BOOTS_VOLT, FACE_VOLT,
-        {205,141,103,255}, {229,219,201,255}, {205,141,103,255}, {33,48,54,255}, {20,26,31,255}, 1.00f
+        {205,141,103,255}, {229,219,201,255}, {205,141,103,255}, {33,48,54,255}, {20,26,31,255}
     },
     [ATLAS_MODEL] = {
         {1.10f,1.06f,1.16f}, GEAR_ATLAS, TRUNKS_ATLAS, BOOTS_ATLAS, FACE_ATLAS,
-        {169,110,83,255}, {61,44,39,255}, {51,36,34,255}, {43,35,39,255}, {25,22,27,255}, 1.15f
+        {169,110,83,255}, {61,44,39,255}, {51,36,34,255}, {43,35,39,255}, {25,22,27,255}
     },
     [REFEREE_MODEL] = {
         {.87f,.96f,.83f}, REFEREE_SHIRT, SOLID, BOOTS, FACE_VOLT,
-        {187,133,101,255}, {32,34,41,255}, {187,133,101,255}, {33,35,43,255}, {23,25,30,255}, .84f
+        {187,133,101,255}, {32,34,41,255}, {187,133,101,255}, {33,35,43,255}, {23,25,30,255}
     },
 };
 
@@ -245,131 +245,198 @@ static void head(const Frame *frame, const Appearance *a, Detail detail)
     }
 }
 
-static void shoulders(const Frame *frame, const Appearance *a, Detail detail)
+static void referee_torso(const Frame *frame, const Appearance *a)
 {
     static const float muscle[] = {0,0,.008f,.004f,.009f,.021f,.034f,.023f,.008f,0,0,0};
-    static const uint8_t medium[] = {0,1,2,4,5,6,7,9,10,11};
-    static const uint8_t distant[] = {0,2,4,6,8,10,11};
-    const uint8_t *indices = detail==RINGSIDE ? NULL : detail==FIGHTING ? medium : distant;
-    const int rows=detail==RINGSIDE ? COUNT(chest) : detail==FIGHTING ? COUNT(medium) : COUNT(distant);
-    const int sides=detail==RINGSIDE ? 16 : detail==FIGHTING ? 12 : 8;
-    Ring rings[COUNT(chest)];
-    body_rings(rings,frame,chest,rows,a->top,muscle,indices,sides);
-    draw_shell(rings,rows,sides);
+    static const uint8_t shape[] = {0,2,4,6,8,10,11};
+    Ring rings[COUNT(shape)];
+    body_rings(rings,frame,chest,COUNT(shape),a->top,muscle,shape,8);
+    draw_shell(rings,COUNT(shape),8);
 }
 
-static void arm(const Frame *frame, const Appearance *a, const FighterSide *s, int sign, Detail detail)
+static void referee_arm(const Frame *frame, const Appearance *a, const FighterSide *s)
 {
-    const color_t skin = a->skin;
-    const color_t fist = a->fist;
-    const bool referee=detail==OFFICIAL;
-    const color_t shoulder = referee ? COLOR(213,213,206) : skin;
-    const float m = a->muscle;
-    const V3 axis = vnorm(vsub(s->wrist,s->elbow));
-    const V3 hand = vadd(s->wrist,vmul(axis,.135f));
-    const Joint joints[] = {
-        {s->shoulder,.115f*m,.104f*m,0,SOLID,shoulder},
-        {vmix(s->shoulder,s->elbow,.22f),.142f*m,.126f*m,0,SOLID,shoulder},
-        {vmix(s->shoulder,s->elbow,.47f),.128f*m,.116f*m,0,SOLID,skin},
-        {vmix(s->shoulder,s->elbow,.79f),.104f*m,.100f*m,0,SOLID,skin},
-        {s->elbow,.081f*m,.084f*m,0,SOLID,skin},
-        {vmix(s->elbow,s->wrist,.29f),.099f*m,.090f*m,0,SOLID,skin},
-        {vmix(s->elbow,s->wrist,.71f),.074f*m,.066f*m,0,SOLID,referee?skin:a->tape},
-        {s->wrist,.067f*m,.064f*m,0,SOLID,fist},
-        {vmix(s->wrist,hand,.41f),.079f*m,.077f*m,0,SOLID,fist},
-        {vmix(s->wrist,hand,.82f),.063f*m,.073f*m,0,SOLID,fist},
-        {hand,.018f,.031f,0,SOLID,fist},
+    const color_t skin=a->skin;
+    const V3 axis=vnorm(vsub(s->wrist,s->elbow));
+    const V3 hand=vadd(s->wrist,vmul(axis,.135f));
+    const Joint joints[]={
+        {s->shoulder,.0966f,.0874f,0,SOLID,COLOR(213,213,206)},
+        {vmix(s->shoulder,s->elbow,.47f),.1075f,.0974f,0,SOLID,skin},
+        {s->elbow,.0680f,.0706f,0,SOLID,skin},
+        {vmix(s->elbow,s->wrist,.71f),.0622f,.0554f,0,SOLID,skin},
+        {vmix(s->wrist,hand,.82f),.0529f,.0613f,0,SOLID,skin},
+        {hand,.018f,.031f,0,SOLID,skin},
     };
-    if (detail==RINGSIDE) {
-        tube(frame,joints,COUNT(joints),8);
-    } else if (detail==FIGHTING) {
-        const Joint medium[]={joints[0],joints[1],joints[3],joints[4],joints[5],
-                              joints[6],joints[7],joints[9],joints[10]};
-        tube(frame,medium,COUNT(medium),8);
-        return;
-    } else {
-        const Joint distant[]={joints[0],joints[2],joints[4],joints[6],joints[9],joints[10]};
-        tube(frame,distant,COUNT(distant),4);
-        return;
-    }
-    const V3 thumb = vadd(vmix(s->wrist,hand,.38f),v3(.013f,.017f,-sign*.058f));
-    const Joint grip[] = {
-        {vmix(s->wrist,hand,.16f),.036f,.044f,0,SOLID,fist},
-        {thumb,.035f,.032f,0,SOLID,fist},
-        {vadd(thumb,vmul(axis,.047f)),.012f,.014f,0,SOLID,fist},
-    };
-    tube(frame,grip,COUNT(grip),8);
+    tube(frame,joints,COUNT(joints),4);
 }
 
-static void boot(const Frame *leg, const Appearance *a, const FighterSide *s, Detail detail)
+static void referee_shoe(const Frame *leg, const Appearance *a, const FighterSide *s)
 {
-    static const struct { float x, width, bottom, top, v; } shape[] = {
+    static const struct { float x, width, bottom, top, v; } shape[]={
         {-.125f,.015f,-.071f,.006f,.91f},
-        {-.102f,.078f,-.127f,.055f,.83f},
         {-.036f,.094f,-.139f,.067f,.66f},
-        {.068f,.096f,-.139f,.042f,.49f},
         {.160f,.099f,-.139f,-.005f,.26f},
-        {.228f,.078f,-.130f,-.035f,.09f},
         {.246f,.030f,-.104f,-.068f,.024f},
     };
-    const Frame shoe = articulate(leg,s->ankle,v3(0,0,0),0,s->toe_angle);
+    const Frame shoe=articulate(leg,s->ankle,v3(0,0,0),0,s->toe_angle);
     Ring rings[COUNT(shape)];
-    static const uint8_t medium[]={0,1,2,4,5,6};
-    static const uint8_t distant[]={0,2,4,6};
-    const uint8_t *indices=detail==RINGSIDE ? NULL : detail==FIGHTING ? medium : distant;
-    const int rows=detail==RINGSIDE ? COUNT(shape) : detail==FIGHTING ? COUNT(medium) : COUNT(distant);
-    const int sides=detail==OFFICIAL ? 4 : 8;
-    for (int i=0; i<rows; ++i) {
-        const int section=indices ? indices[i] : i;
-        const float x=shape[section].x, bottom=shape[section].bottom, top=shape[section].top;
-        rings[i].center = point(&shoe,vadd(s->ankle,v3(x,(top+bottom)*.5f,0)));
-        rings[i].material = a->boots;
-        rings[i].tint = COLOR(255,255,255);
-        rings[i].v = shape[section].v;
-        for (int j=0; j<sides; ++j) {
-            const float *direction = direction_at(j,sides);
-            const float height = clampf((direction[0]+.58f)*.64f,0,1);
-            const V3 offset = v3(x,bottom+(top-bottom)*height,direction[1]*shape[section].width);
-            rings[i].vertex[j] = point(&shoe,vadd(s->ankle,offset));
+    for (int i=0; i<COUNT(shape); ++i) {
+        const float x=shape[i].x, bottom=shape[i].bottom, top=shape[i].top;
+        rings[i].center=point(&shoe,vadd(s->ankle,v3(x,(top+bottom)*.5f,0)));
+        rings[i].material=a->boots;
+        rings[i].tint=COLOR(255,255,255);
+        rings[i].v=shape[i].v;
+        for (int j=0; j<4; ++j) {
+            const float *direction=direction_at(j,4);
+            const float height=clampf((direction[0]+.58f)*.64f,0,1);
+            const V3 offset=v3(x,bottom+(top-bottom)*height,direction[1]*shape[i].width);
+            rings[i].vertex[j]=point(&shoe,vadd(s->ankle,offset));
         }
     }
-    draw_shell(rings,rows,sides);
-    const V3 toe = point(&shoe,vadd(s->ankle,v3(.252f,-.092f,0)));
-    for (int i=0; i<sides; ++i)
-        scene_face(toe,rings[rows-1].vertex[i],rings[rows-1].vertex[(i+1)%sides],a->leather);
+    draw_shell(rings,COUNT(rings),4);
+    const Ring *tip=&rings[COUNT(rings)-1];
+    const V3 toe=point(&shoe,vadd(s->ankle,v3(.252f,-.092f,0)));
+    for (int i=0; i<4; ++i) scene_face(toe,tip->vertex[i],tip->vertex[(i+1)%4],a->leather);
 }
 
-static void leg(const Frame *frame, const Appearance *a, const FighterSide *s, Detail detail)
+static void referee_leg(const Frame *frame, const Appearance *a, const FighterSide *s)
 {
     const color_t white=COLOR(255,255,255), dark=COLOR(40,41,47);
-    const bool referee=detail==OFFICIAL;
-    const color_t skin = referee ? dark : a->skin;
-    const color_t trunks = referee ? dark : white;
-    const color_t pad = referee ? dark : a->leather;
-    const float m = a->muscle;
-    const Joint joints[] = {
-        {s->hip,.139f*m,.123f*m,0,a->trunks,trunks},
-        {vmix(s->hip,s->knee,.29f),.165f*m,.148f*m,.38f,a->trunks,trunks},
-        {vmix(s->hip,s->knee,.55f),.141f*m,.130f*m,.95f,SOLID,skin},
-        {vmix(s->hip,s->knee,.81f),.113f*m,.102f*m,0,SOLID,pad},
-        {s->knee,.123f*m,.104f*m,.40f,SOLID,pad},
-        {vmix(s->knee,s->ankle,.26f),.107f*m,.092f*m,.05f,a->boots,white},
-        {vmix(s->knee,s->ankle,.43f),.098f*m,.089f*m,.24f,a->boots,white},
-        {vmix(s->knee,s->ankle,.64f),.105f*m,.086f*m,.38f,a->boots,white},
-        {vmix(s->knee,s->ankle,.85f),.081f*m,.073f*m,.73f,a->boots,white},
-        {vadd(s->ankle,v3(0,-.064f,0)),.075f*m,.071f*m,.97f,SOLID,a->sole},
+    const Joint joints[]={
+        {s->hip,.1168f,.1033f,0,SOLID,dark},
+        {vmix(s->hip,s->knee,.55f),.1184f,.1092f,.95f,SOLID,dark},
+        {s->knee,.1033f,.0874f,.40f,SOLID,dark},
+        {vmix(s->knee,s->ankle,.26f),.0899f,.0773f,.05f,a->boots,white},
+        {vadd(s->ankle,v3(0,-.064f,0)),.0630f,.0596f,.97f,SOLID,a->sole},
     };
-    if (detail==RINGSIDE) {
-        tube(frame,joints,COUNT(joints),8);
-    } else if (detail==FIGHTING) {
-        const Joint medium[]={joints[0],joints[1],joints[2],joints[3],joints[4],
-                              joints[5],joints[7],joints[9]};
-        tube(frame,medium,COUNT(medium),8);
-    } else {
-        const Joint distant[]={joints[0],joints[2],joints[4],joints[5],joints[9]};
-        tube(frame,distant,COUNT(distant),4);
+    tube(frame,joints,COUNT(joints),4);
+    referee_shoe(frame,a,s);
+}
+
+typedef enum {
+    BONE_BODY,
+    BONE_UPPER_ARM_L, BONE_ELBOW_L, BONE_FOREARM_L, BONE_HAND_L,
+    BONE_THIGH_L, BONE_KNEE_L, BONE_SHIN_L, BONE_FOOT_L,
+    BONE_UPPER_ARM_R, BONE_ELBOW_R, BONE_FOREARM_R, BONE_HAND_R,
+    BONE_THIGH_R, BONE_KNEE_R, BONE_SHIN_R, BONE_FOOT_R,
+    BONE_COUNT
+} BodyBone;
+
+typedef enum {
+    PAINT_CHEST, PAINT_TRUNKS, PAINT_BOOTS, PAINT_SKIN, PAINT_SKIN_SHADOW,
+    PAINT_PAD, PAINT_PANEL, PAINT_SOLE, PAINT_TRIM, PAINT_TAPE, PAINT_HAND
+} BodyPaint;
+
+typedef struct {
+    int16_t x, y, z;
+    int8_t nx, ny, nz;
+    uint16_t s, t;
+} ImportedVertex;
+
+typedef struct { uint16_t a, b, c; } ImportedFace;
+typedef struct {
+    BodyBone bone;
+    BodyPaint paint;
+    const ImportedVertex *vertices;
+    const ImportedFace *faces;
+    uint16_t vertex_count, face_count;
+} ImportedChunk;
+
+#include "assets/relampago_body.inc"
+
+typedef struct { Frame geometry; V3 key, fill; } BodyBinding;
+typedef struct { Material surface; color_t tint; } BodyCoating;
+
+static BodyBinding bind_part(Frame orientation, Frame geometry)
+{
+    const V3 x=vnorm(orientation.x), y=vnorm(orientation.y), z=vnorm(orientation.z);
+    const V3 key=v3(-.28f,.86f,.43f), fill=v3(.55f,.27f,-.79f);
+    return (BodyBinding){
+        geometry,
+        vmul(v3(vdot(key,x),vdot(key,y),vdot(key,z)),1/127.0f),
+        vmul(v3(vdot(fill,x),vdot(fill,y),vdot(fill,z)),1/127.0f)
+    };
+}
+
+static BodyBinding bind_joint(const Frame *parent, V3 root, V3 start, V3 end, bool stretch)
+{
+    const V3 along=vsub(end,start);
+    const float length=sqrtf(vdot(along,along));
+    const V3 axis=vnorm(along);
+    const V3 guide=fabsf(axis.z)<.96f ? v3(0,0,1) : v3(0,1,0);
+    const V3 lateral=vnorm(vsub(guide,vmul(axis,vdot(axis,guide))));
+    const V3 front=vcross(lateral,axis);
+    const Frame orientation={point(parent,root),vector(parent,axis),vector(parent,front),vector(parent,lateral)};
+    Frame geometry=orientation;
+    if (stretch) geometry.x=vmul(geometry.x,length);
+    return bind_part(orientation,geometry);
+}
+
+static void bind_side(BodyBinding *bindings, const Frame *upper, const Frame *lower, const FighterSide *s)
+{
+    const V3 shoulder=s->shoulder, elbow=s->elbow, wrist=s->wrist;
+    const V3 hip=s->hip, knee=s->knee, ankle=s->ankle;
+    bindings[0]=bind_joint(upper,shoulder,shoulder,elbow,true);
+    bindings[1]=bind_joint(upper,elbow,shoulder,wrist,false);
+    bindings[2]=bind_joint(upper,elbow,elbow,wrist,true);
+    bindings[3]=bind_joint(upper,wrist,elbow,wrist,false);
+    bindings[4]=bind_joint(lower,hip,hip,knee,true);
+    bindings[5]=bind_joint(lower,knee,hip,ankle,false);
+    bindings[6]=bind_joint(lower,knee,knee,ankle,true);
+    Frame boot=articulate(lower,ankle,v3(0,0,0),0,s->toe_angle);
+    boot.origin=point(lower,ankle);
+    bindings[7]=bind_part(boot,boot);
+}
+
+static BodyCoating coating(BodyPaint paint, FighterModel model, const Appearance *a)
+{
+    const color_t white=COLOR(255,255,255);
+    const bool atlas=model==ATLAS_MODEL;
+    switch (paint) {
+    case PAINT_CHEST: return (BodyCoating){a->top,white};
+    case PAINT_TRUNKS: return (BodyCoating){a->trunks,white};
+    case PAINT_BOOTS: return (BodyCoating){a->boots,white};
+    case PAINT_SKIN: return (BodyCoating){SOLID,a->skin};
+    case PAINT_SKIN_SHADOW: return (BodyCoating){SOLID,scene_shade(a->skin,.88f)};
+    case PAINT_PAD: return (BodyCoating){SOLID,a->leather};
+    case PAINT_PANEL: return (BodyCoating){SOLID,atlas?COLOR(174,64,35):COLOR(25,106,126)};
+    case PAINT_SOLE: return (BodyCoating){SOLID,a->sole};
+    case PAINT_TRIM: return (BodyCoating){SOLID,atlas?COLOR(198,109,62):COLOR(118,196,201)};
+    case PAINT_TAPE: return (BodyCoating){SOLID,a->tape};
+    case PAINT_HAND: return (BodyCoating){SOLID,a->fist};
     }
-    boot(frame,a,s,detail);
+    return (BodyCoating){SOLID,white};
+}
+
+static void draw_body_chunk(const ImportedChunk *mesh, const BodyBinding *pose, BodyCoating paint)
+{
+    SceneVertex vertices[MAX_IMPORTED_VERTICES];
+    for (int i=0; i<mesh->vertex_count; ++i) {
+        const ImportedVertex *baked=&mesh->vertices[i];
+        const V3 normal=v3(baked->nx,baked->ny,baked->nz);
+        const V3 local=vmul(v3(baked->x,baked->y,baked->z),1/4096.0f);
+        const float lit=.63f+.39f*fmaxf(0,vdot(normal,pose->key))+.18f*fmaxf(0,vdot(normal,pose->fill));
+        vertices[i]=(SceneVertex){point(&pose->geometry,local),baked->s/255.0f,baked->t/255.0f,lit};
+    }
+    for (int i=0; i<mesh->face_count; ++i) {
+        const ImportedFace face=mesh->faces[i];
+        const SceneVertex *a=&vertices[face.a], *b=&vertices[face.b], *c=&vertices[face.c];
+        const V3 normal=vcross(vsub(b->position,a->position),vsub(c->position,a->position));
+        if (scene_visible(normal,a->position)) scene_triangle(a,b,c,paint.surface,paint.tint);
+    }
+}
+
+static void imported_body(FighterModel model, const Appearance *a, const Frame *upper,
+                          const Frame *lower, const FighterPose *pose)
+{
+    BodyBinding frames[BONE_COUNT];
+    frames[BONE_BODY]=bind_part(*upper,*upper);
+    bind_side(&frames[BONE_UPPER_ARM_L],upper,lower,&pose->sides[0]);
+    bind_side(&frames[BONE_UPPER_ARM_R],upper,lower,&pose->sides[1]);
+    for (int i=0; i<COUNT(body_chunks); ++i) {
+        const ImportedChunk *mesh=&body_chunks[i];
+        draw_body_chunk(mesh,&frames[mesh->bone],coating(mesh->paint,model,a));
+    }
 }
 
 void fighter_mesh_draw(FighterModel model, V3 origin, float heading, const FighterPose *pose)
@@ -380,10 +447,14 @@ void fighter_mesh_draw(FighterModel model, V3 origin, float heading, const Fight
                                    pose->twist,pose->lean);
     const Frame skull_frame = articulate(&upper,v3(.031f,1.604f,0),v3(0,0,0),pose->head_turn,-pose->lean*.34f);
     const Detail detail=model==REFEREE_MODEL ? OFFICIAL : pose->entrance ? RINGSIDE : FIGHTING;
-    shoulders(&upper,a,detail);
-    head(&skull_frame,a,detail);
-    for (int i=0; i<2; ++i) {
-        leg(&lower,a,&pose->sides[i],detail);
-        arm(&upper,a,&pose->sides[i],2*i-1,detail);
+    if (model==REFEREE_MODEL) {
+        referee_torso(&upper,a);
+        for (int i=0; i<2; ++i) {
+            referee_leg(&lower,a,&pose->sides[i]);
+            referee_arm(&upper,a,&pose->sides[i]);
+        }
+    } else {
+        imported_body(model,a,&upper,&lower,pose);
     }
+    head(&skull_frame,a,detail);
 }

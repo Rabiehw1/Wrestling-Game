@@ -1,6 +1,6 @@
 # Asset provenance
 
-All assets are original to Wrestling Game. The audience, key art, and face textures were generated with the built-in image generator and reduced to the dimensions used in the ROM. The reference recording and screenshots informed the shot sequence, geometry scale, and crowd density. No material from the reference recording is packed into the ROM.
+The audience, key art, and face textures were generated with the built-in image generator and reduced to the dimensions used in the ROM. The reference recording and screenshots informed the shot sequence, geometry scale, and crowd density. No material from the reference recording is packed into the ROM.
 
 ## Generated art direction
 
@@ -12,4 +12,8 @@ The canvas, apron, entrance stage, ramp, boots, and gear patterns were drawn for
 
 ## In-ring character textures
 
-The in-ring designs use the original portraits and face art in this repository. The Showdown 64 reference was played locally to study proportions, clothing silhouettes, and pose readability. The wrestlers' meshes and costume layouts are authored in this repository. Run python tools/make_fighters.py with Pillow to regenerate their head, singlet, trunks, and boot maps and the referee jersey.
+The in-ring designs use the original portraits and face art in this repository. The Showdown 64 reference was played locally to study proportions, clothing silhouettes, and pose readability. Run python tools/make_fighters.py with Pillow to regenerate their head, singlet, trunks, and boot maps and the referee jersey.
+
+Volt and Atlas use body geometry adapted from the supplied Relampago.glb. The import fits the torso, articulated limbs, boots, and pads to the game's existing poses, then applies each wrestler's face and palette. The original file remains an offline authoring input. To regenerate the geometry, run the following command with Python and NumPy from the repository root.
+
+    python tools/import_relampago.py "path/to/Relampago.glb" assets/relampago_body.inc
