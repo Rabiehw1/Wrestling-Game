@@ -21,10 +21,26 @@ typedef struct {
 static volatile ControllerSample controller_samples[CONTROLLER_SAMPLES];
 static volatile unsigned sample_read, sample_write;
 
+// Once the RDP finishes a match frame, the VI handler schedules it for scanout.
+// Four display buffers let rendering absorb a longer frame without changing the cadence.
+enum { DISPLAY_BUFFERS=4 };
+static surface_t *volatile complete_frames[DISPLAY_BUFFERS];
+static volatile unsigned complete_read, complete_write, video_ticks;
+
+static void match_frame_ready(void *surface)
+{
+    complete_frames[complete_write%DISPLAY_BUFFERS]=surface;
+    ++complete_write;
+}
+
 static void capture_controllers(void)
 {
     // The SDK starts one asynchronous Joybus read per VI. Poll its latest
     // completed read here so drawing the next frame cannot swallow a tap.
+    if ((++video_ticks&1)==0 && complete_read!=complete_write) {
+        display_show(complete_frames[complete_read%DISPLAY_BUFFERS]);
+        ++complete_read;
+    }
     joypad_poll();
     ControllerSample sample={.time=get_ticks_us()};
     for (int i=0; i<FIGHTERS; ++i) {
@@ -59,7 +75,7 @@ typedef struct {
     bool bio, showcase, local_players;
     CpuLevel cpu_level;
     CpuOpponent opponent;
-    uint64_t started, paused, next_tick, won_at;
+    uint64_t started, paused, next_tick, won_at, camera_at, slam_at;
     Camera camera;
     Input input[FIGHTERS];
     bool stick_active[FIGHTERS];
@@ -207,7 +223,7 @@ static void roster_select(surface_t *surface,const Show *show)
         panel(x+4,54,48,48,block);
         picture_draw(p->portrait,x+4,54,1.5f);
         const char *label=i==VOLT_MODEL?"VOLT":i==ATLAS_MODEL?"ATLAS":p->name;
-        rdpq_text_print(&(rdpq_textparms_t){.align=ALIGN_CENTER,.width=56,.char_spacing=-1},
+        rdpq_text_print(&(rdpq_textparms_t){.align=ALIGN_CENTER,.width=56},
                         DISPLAY_FONT,x,116,label);
         if (show->lineup[0]==i) caption(x+20,129,"P1");
         if (show->lineup[1]==i) caption(x+18,129,show->local_players?"P2":"CPU");
@@ -260,7 +276,7 @@ static Camera resting_camera(void)
     return (Camera){{1.36f,2.45f,4.54f},{0,1.00f,0},264,114};
 }
 
-static void track_match(Camera *camera, const Wrestler actors[FIGHTERS], int pinning)
+static void track_match(Camera *camera,const Wrestler actors[FIGHTERS],int pinning,float elapsed)
 {
     const Wrestler *a=&actors[0], *b=&actors[1];
     const float dx=b->x-a->x,dz=b->z-a->z;
@@ -280,13 +296,11 @@ static void track_match(Camera *camera, const Wrestler actors[FIGHTERS], int pin
                         lead->playing==PAIR_VerticalSuplex;
         const float remaining=moves[lead->move].timing.contact-lead->age;
         extra+=high?1.0f:.53f;
-        if (high && remaining>12) aim.y=1.49f;
-        if (remaining<=0 && remaining>-7 && moves[lead->move].effect.knockdown)
-            aim.y+=.075f*cosf(remaining*2)*(1+remaining/7);
+        if (high) aim.y+=.48f*smooth((remaining+10)/25.0f);
     }
     const V3 from=vadd(aim,v3(1.39f+extra*.18f,1.30f+extra*.25f,3.97f+extra*1.40f));
-    camera->eye=vmix(camera->eye,from,.071f);
-    camera->target=vmix(camera->target,aim,.085f);
+    camera->eye=vmix(camera->eye,from,1-expf(-3.8f*elapsed));
+    camera->target=vmix(camera->target,aim,1-expf(-5.0f*elapsed));
 }
 
 static void meter(const Wrestler *w,int player,const WrestlerProfile *profile, const Move *finisher)
@@ -294,20 +308,20 @@ static void meter(const Wrestler *w,int player,const WrestlerProfile *profile, c
     const int x=player?184:12;
     const color_t accent=profile->accent;
     const color_t dim=RGBA32(61,71,89,255), damage=RGBA32(235,148,77,255);
-    panel(x,194,124,39,RGBA32(13,19,29,255));
-    panel(x,194,124,2,accent);
-    picture_draw(profile->portrait,x+3,201,.68f);
-    caption(x+27,207,profile->name);
-    caption(x+27,217,"Momentum");
-    panel(x+78,211,42,5,dim);
-    panel(x+78,211,w->momentum*42/MOMENTUM_LIMIT,5,
-          w->momentum>=finisher->cost ? RGBA32(255,221,123,255) : accent);
+    panel(x,203,124,31,RGBA32(13,19,29,255));
+    panel(x,203,124,1,accent);
+    picture_draw(profile->portrait,x+4,208,.58f);
+    caption(x+26,213,profile->name);
+    caption(x+26,223,"Momentum");
+    panel(x+78,218,42,4,dim);
+    panel(x+78,218,w->momentum*42/MOMENTUM_LIMIT,4,
+          w->momentum>=finisher->cost?RGBA32(255,221,123,255):accent);
     static const char *const labels[BODY_PARTS]={"H","A","B","L"};
-    for(int i=0;i<BODY_PARTS;++i) {
-        const int part=x+27+i*23;
-        caption(part,229,labels[i]);
-        panel(part+7,224,13,4,dim);
-        panel(part+7,224,(w->wear[i]*13+WEAR_LIMIT-1)/WEAR_LIMIT,4,damage);
+    for (int i=0;i<BODY_PARTS;++i) {
+        const int part=x+26+i*24;
+        caption(part,232,labels[i]);
+        panel(part+7,227,13,2,dim);
+        panel(part+7,227,(w->wear[i]*13+WEAR_LIMIT-1)/WEAR_LIMIT,2,damage);
     }
 }
 
@@ -344,16 +358,16 @@ static void pin_meter(const Match *match)
     const int phase=pin->ticks%duration;
     const KickoutWindow window=match_kickout_window(match);
     const bool open=phase>=window.first && phase<=window.last;
-    rdpq_text_printf(NULL,DISPLAY_FONT,111,163,"COUNT %d OF %d",
+    rdpq_text_printf(NULL,DISPLAY_FONT,111,25,"COUNT %d OF %d",
                      1+pin->ticks/duration,match->config.rules->pin_counts);
-    caption(111,174,pin->attempted && phase>0 ? "Kickout missed" :
+    caption(111,36,pin->attempted && phase>0 ? "Kickout missed" :
                    open ? "B   Kick out" : "Press B in gold");
     const int x=109, width=102;
     const int first=x+window.first*width/duration;
     const int last=x+(window.last+1)*width/duration;
-    panel(x,179,width,5,RGBA32(63,74,95,255));
-    panel(first,179,last-first,5,RGBA32(244,181,68,255));
-    panel(x+phase*width/duration,177,2,9,RGBA32(235,247,254,255));
+    panel(x,41,width,5,RGBA32(63,74,95,255));
+    panel(first,41,last-first,5,RGBA32(244,181,68,255));
+    panel(x+phase*width/duration,39,2,9,RGBA32(235,247,254,255));
 }
 
 static void match_hud(const Match *match,const FighterModel lineup[FIGHTERS])
@@ -372,7 +386,7 @@ static void match_hud(const Match *match,const FighterModel lineup[FIGHTERS])
         caption(96,42,match->result.finish==SUBMISSION?"By submission":"By pinfall");
         caption(87,53,"START Rematch    B Roster");
     } else if (match->pin.cover>=0) {
-        panel(100,151,120,38,dark);
+        panel(100,13,120,38,dark);
         pin_meter(match);
     } else {
         for (int i=0;i<FIGHTERS;++i) {
@@ -380,10 +394,10 @@ static void match_hud(const Match *match,const FighterModel lineup[FIGHTERS])
             const char *cue=action_caption(match,i);
             if (!cue) continue;
             const int x=i?168:12;
-            panel(x,171,140,18,dark);
-            caption(x+5,183,cue);
+            panel(x,188,140,13,dark);
+            caption(x+5,197,cue);
             if (w->charge)
-                panel(x,187,140*w->charge/match_hold_ticks(w),2,profiles[lineup[i]].accent);
+                panel(x,199,140*w->charge/match_hold_ticks(w),1,profiles[lineup[i]].accent);
         }
         if (match->clinch.owner>=0 && match->wrestler[match->clinch.owner].move==NO_MOVE) {
             panel(40,11,240,31,dark);
@@ -418,9 +432,14 @@ static void render_match(surface_t *surface,const Match *match,Show *show,uint64
         holder->z=z0+dx*reach*side;
         holder->angle=atan2f(z0-holder->z,x-holder->x);
     }
-    track_match(camera,actors,cover);
+    const float elapsed=show->camera_at?clampf((now-show->camera_at)/1000.0f,0,.25f):1.0f/60;
+    show->camera_at=now;
+    track_match(camera,actors,cover,elapsed);
     const float t=(now%60000)/1000.0f;
-    scene_begin(surface,camera->eye,camera->target,camera->focal,camera->center_y,RGBA32(10,16,30,255));
+    // Keep the impact visible even when one rendered frame spans several match ticks.
+    const float slam_age=show->slam_at?(now-show->slam_at)/280.0f:1;
+    const float slam_offset=slam_age<1?2.6f*(1-slam_age)*cosf(slam_age*9):0;
+    scene_begin(surface,camera->eye,camera->target,camera->focal,camera->center_y+slam_offset,RGBA32(10,16,30,255));
     arena_draw(-1,t);
     const float mid=(actors[0].x+actors[1].x)*.5f, z=(actors[0].z+actors[1].z)*.5f;
     if (!actors[0].assisting && !actors[1].assisting) referee_draw(clampf(mid-1.72f,-2.72f,2.72f),clampf(z-1.31f,-2.66f,2.6f),t,
@@ -491,7 +510,7 @@ static void render_match(surface_t *surface,const Match *match,Show *show,uint64
     }
     scene_flush();
     match_hud(match,show->lineup);
-    scene_end();
+    scene_finish(match_frame_ready,surface);
 }
 
 static void begin_match(Show *show,Match *match,uint64_t time)
@@ -504,7 +523,7 @@ static void begin_match(Show *show,Match *match,uint64_t time)
     }
     show->segment=MATCH;
     show->bio=false;
-    show->won_at=0;
+    show->won_at=show->camera_at=show->slam_at=0;
     show->next_tick=time;
     show->camera=resting_camera();
     sound_score(CROWD_LOOP);
@@ -539,6 +558,7 @@ static void update_match(Match *match,Show *show,uint64_t now)
         Input step[FIGHTERS]={show->input[0],show->input[1]};
         if (!show->local_players) step[1]=cpu_input(&show->opponent,match,show->cpu_level);
         const unsigned events=match_update(match,step);
+        if (events&MATCH_SLAM) show->slam_at=show->next_tick/1000;
         for(int i=0;i<FIGHTERS;++i) {
             Input *input=&show->input[i];
             *input=(Input){.x=input->x,.z=input->z,.grapple_held=input->grapple_held,
@@ -553,6 +573,7 @@ static void update_match(Match *match,Show *show,uint64_t now)
                 show->won_at=now/1000;
             } else {
                 show->camera=resting_camera();
+                show->camera_at=show->slam_at=0;
                 cpu_start(&show->opponent,show->opponent.random);
             }
         }
@@ -672,7 +693,7 @@ static void process_controllers(Show *show,Match *match,const ControllerSample *
 int main(void)
 {
     static Match match;
-    display_init(RESOLUTION_320x240,DEPTH_16_BPP,3,GAMMA_NONE,FILTERS_RESAMPLE_ANTIALIAS);
+    display_init(RESOLUTION_320x240,DEPTH_16_BPP,DISPLAY_BUFFERS,GAMMA_NONE,FILTERS_RESAMPLE_ANTIALIAS);
     rdpq_init();
     scene_init();
     rdpq_text_register_font(DISPLAY_FONT,rdpq_font_load_builtin(FONT_BUILTIN_DEBUG_VAR));

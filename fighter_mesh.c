@@ -8,7 +8,7 @@
 enum { MAX_RINGS = 12, MAX_SIDES = 16 };
 typedef enum { RINGSIDE, FIGHTING, OFFICIAL } Detail;
 
-typedef struct { V3 origin, x, y, z; } Frame;
+typedef SceneTransform Frame;
 typedef struct {
     V3 center, vertex[MAX_SIDES];
     color_t tint;
@@ -607,19 +607,8 @@ static void draw_relampago(const Frame *bones,bool entrance)
     }
 }
 
-typedef struct {
-    int16_t x, y, z;
-    int8_t nx, ny, nz;
-    uint8_t bone, u, v;
-} KitVertex;
-
-typedef struct {
-    const KitVertex *vertices;
-    const SceneFace *faces;
-    uint16_t vertex_count, face_count;
-    Material material;
-    color_t color;
-} KitPart;
+typedef SceneSkinVertex KitVertex;
+typedef SceneSkinPart KitPart;
 
 #include "assets/v17_mesh.inc"
 
@@ -635,24 +624,14 @@ void kit_mesh_draw(FighterModel model,V3 origin,float heading,const FighterPose 
 
 static void draw_kit(FighterModel model,const Frame *bones)
 {
-    BodyBinding light[RIG_BONES];
-    for (int i=0; i<RIG_BONES; ++i) light[i]=bind_part(bones[i],bones[i]);
-
-    static SceneVertex vertices[SCENE_MESH_VERTICES];
-    const KitPart *parts=model==BLAZE_MODEL?blaze_parts:thunder_parts;
-    const int count=model==BLAZE_MODEL?COUNT(blaze_parts):COUNT(thunder_parts);
-    for (int part=0; part<count; ++part) {
-        const KitPart *group=&parts[part];
-        for (int i=0; i<group->vertex_count; ++i) {
-            const KitVertex *v=&group->vertices[i];
-            const BodyBinding *joint=&light[v->bone];
-            const V3 normal=v3(v->nx,v->ny,v->nz);
-            const V3 p=vmul(v3(v->x,v->y,v->z),rig_unit);
-            const float shade=.66f+.39f*fmaxf(0,vdot(normal,joint->key))+.18f*fmaxf(0,vdot(normal,joint->fill));
-            vertices[i]=(SceneVertex){point(&joint->geometry,p),v->u/255.0f,v->v/255.0f,shade};
-        }
-        scene_indexed(vertices,group->vertex_count,group->faces,group->face_count,group->material,group->color);
+    static rspq_block_t *skins[2];
+    const int index=model==BLAZE_MODEL?0:1;
+    if (!skins[index]) {
+        const KitPart *parts=index==0?blaze_parts:thunder_parts;
+        const int count=index==0?COUNT(blaze_parts):COUNT(thunder_parts);
+        skins[index]=scene_build_skin(parts,count,RIG_BONES);
     }
+    scene_draw_skin(skins[index],bones,RIG_BONES);
 }
 
 // The older body meshes store limb vertices in segment-local coordinates.

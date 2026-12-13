@@ -44,7 +44,7 @@ See [adding a wrestler](docs/movesets.md) for the template workflow, validation 
 
 With Python 3.9+ installed, in a libdragon toolchain shell, run `make` at the repository root. It produces `wrestling-game.z64`. Run `make test` with a host C compiler to check the match rules without launching the emulator. Run `make flow` to play 250 CPU-vs-CPU matches headlessly and check match length, control changes, reversals and near falls against target ranges. On Windows with MSYS2 UCRT64, use `make test HOST_CC=gcc`.
 
-The arena uses depth-buffered geometry, textured crowds and ring surfaces, articulated wrestlers, and a tracking camera. See the [development roadmap](docs/roadmap.md), [Phase 0 and 1 verification](docs/phase-0-1.md), and [asset provenance](assets/README.md).
+The arena uses depth-buffered geometry, textured crowds and ring surfaces, articulated wrestlers, and a tracking camera. The bundled [Tiny3D renderer](third_party/tiny3d/README.md) runs geometry transforms on the RSP. Matches present every other video retrace, targeting 30 FPS on NTSC and 25 FPS on PAL. Controls are still sampled on every retrace. See the [development roadmap](docs/roadmap.md), [Phase 0 and 1 verification](docs/phase-0-1.md), and [asset provenance](assets/README.md).
 
 ## Wrestlers and entrances
 

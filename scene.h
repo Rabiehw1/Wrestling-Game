@@ -4,6 +4,7 @@
 #include <math.h>
 
 typedef struct { float x, y, z; } V3;
+typedef struct { V3 origin, x, y, z; } SceneTransform;
 typedef struct { V3 position; float u, v, light; } SceneVertex;
 typedef struct { uint16_t a, b, c; } SceneFace;
 enum { SCENE_MESH_VERTICES = 512 };
@@ -15,6 +16,23 @@ typedef enum {
 #undef KIT
     MATERIAL_COUNT
 } Material;
+typedef struct {
+    int16_t x, y, z;
+    int8_t nx, ny, nz;
+    uint8_t bone, u, v;
+} SceneSkinVertex;
+
+typedef struct {
+    const SceneSkinVertex *vertices;
+    const SceneFace *faces;
+    uint16_t vertex_count, face_count;
+    Material material;
+    color_t color;
+} SceneSkinPart;
+
+rspq_block_t *scene_build_skin(const SceneSkinPart *parts,int count,int bones);
+void scene_draw_skin(rspq_block_t *skin,const SceneTransform *bones,int count);
+
 typedef enum { TITLE_ART, VOLT_PORTRAIT, ATLAS_PORTRAIT, RELAMPAGO_PORTRAIT, BLAZE_PORTRAIT, THUNDER_PORTRAIT, PICTURE_COUNT } Picture;
 
 static inline V3 v3(float x, float y, float z) { return (V3){x,y,z}; }
@@ -34,6 +52,7 @@ void scene_init(void);
 void scene_begin(surface_t *surface, V3 eye, V3 target, float focal, float center_y, color_t background);
 void scene_flush(void);
 void scene_end(void);
+void scene_finish(void (*ready)(void *),void *context);
 void scene_face(V3 a, V3 b, V3 c, color_t color);
 void scene_indexed(const SceneVertex *vertices, int vertex_count, const SceneFace *faces,
                    int face_count, Material material, color_t tint);

@@ -4,6 +4,13 @@ N64_ROM_ELFCOMPRESS ?= 0
 N64_MKDFS_ROOT = $(BUILD_DIR)/arena-assets
 ifeq ($(filter test flow validate-moves,$(MAKECMDGOALS)),)
 include $(N64_INST)/include/n64.mk
+TINY3D := third_party/tiny3d
+TINY3D_SRC := $(TINY3D)/t3d
+TINY3D_OBJ := $(BUILD_DIR)/$(TINY3D_SRC)
+TINY3D_GEN := $(BUILD_DIR)/tiny3d-generated
+TINY3D_OVERLAYS := $(TINY3D_OBJ)/rsp/rsp_tiny3d.o $(TINY3D_OBJ)/rsp/rsp_tiny3d_clipping.o
+TINY3D_OBJECTS := $(TINY3D_OBJ)/t3d.o $(TINY3D_OBJ)/t3dmath.o $(TINY3D_OVERLAYS)
+N64_C_AND_CXX_FLAGS += -I$(TINY3D) -I$(TINY3D_GEN)
 endif
 
 PYTHON ?= python3
@@ -24,7 +31,21 @@ SAMPLES := $(patsubst assets/%.pcm,$(N64_MKDFS_ROOT)/%.pcm,$(wildcard assets/*.p
 
 $(SOURCES:%.c=$(BUILD_DIR)/%.o): $(MOVE_TABLES)
 all: wrestling-game.z64
-$(BUILD_DIR)/wrestling-game.elf: $(SOURCES:%.c=$(BUILD_DIR)/%.o)
+$(BUILD_DIR)/wrestling-game.elf: $(SOURCES:%.c=$(BUILD_DIR)/%.o) $(TINY3D_OBJECTS)
+ifeq ($(filter test flow validate-moves,$(MAKECMDGOALS)),)
+$(TINY3D_OVERLAYS): $(TINY3D_SRC)/rsp/rspq_triangle.inc
+$(TINY3D_OBJ)/t3d.o: $(TINY3D_GEN)/rsp/rsp_tiny3d.h
+$(TINY3D_GEN)/rsp/rsp_tiny3d.h: $(TINY3D_OVERLAYS)
+	@mkdir -p $(dir $@)
+	$(N64_GCCPREFIX_TRIPLET)objdump -t $(TINY3D_OBJ)/rsp/rsp_tiny3d.elf \
+	  | awk 'NF >= 5 && $$(NF-2) == ".data" && $$NF !~ /^(emux|\.)/ {print "#define", "RSP_T3D_" $$NF, "0x" $$1} \
+	         NF >= 5 && $$(NF-2) == ".text" && $$NF !~ /^(emux|\.)/ {print "#define", "RSP_T3D_CODE_" $$NF, "0x" $$1}' > "$@.tmp"
+	$(N64_GCCPREFIX_TRIPLET)objdump -t $(TINY3D_OBJ)/rsp/rsp_tiny3d_clipping.elf \
+	  | awk 'NF >= 5 && $$(NF-2) == ".data" && $$NF !~ /^(emux|\.)/ {print "#define", "RSP_T3D_CLIP_" $$NF, "0x" $$1} \
+	         NF >= 5 && $$(NF-2) == ".text" && $$NF !~ /^(emux|\.)/ {print "#define", "RSP_T3D_CODE_CLIP_" $$NF, "0x" $$1}' >> "$@.tmp"
+	mv "$@.tmp" "$@"
+endif
+
 $(BUILD_DIR)/wrestling-game.dfs: $(SPRITES) $(SAMPLES) $(N64_MKDFS_ROOT)/pairs.bin
 
 $(N64_MKDFS_ROOT)/pairs.bin: assets/pairs.bin
@@ -73,4 +94,4 @@ clean:
 
 .DEFAULT_GOAL := all
 .PHONY: all clean test flow
--include $(wildcard $(BUILD_DIR)/*.d)
+-include $(wildcard $(BUILD_DIR)/*.d $(TINY3D_OBJ)/*.d $(TINY3D_OBJ)/rsp/*.d)

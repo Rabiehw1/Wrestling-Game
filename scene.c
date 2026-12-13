@@ -2,25 +2,139 @@
 #include <assert.h>
 #include <stdint.h>
 #include <string.h>
+#include <t3d/t3d.h>
 
-typedef struct { float x,y,z,s,t,light; } ViewVertex;
+enum {
+    WIDTH = 320, HEIGHT = 240, WORLD_SCALE = 128,
+    BATCH_VERTICES = 60, BATCH_FACES = 112,
+    FRAME_VERTICES = 8192, FRAME_FACES = 8192, FRAME_BATCHES = 580,
+    SKIN_ACTORS = 4, SKIN_BONES = 16,
+    BUFFER_COUNT = 2, END = UINT16_MAX
+};
+
+typedef struct { uint8_t a, b, c; } Triangle;
 typedef struct {
-    float v[3][7];
-    color_t color;
-    uint16_t next;
-} Triangle;
+    T3DVertPacked vertices[BATCH_VERTICES/2];
+    Triangle faces[BATCH_FACES];
+    uint16_t vertex_count, face_count;
+} Batch;
+typedef struct {
+    uint16_t vertex, face, vertices, faces, next;
+    bool cull;
+} Draw;
+typedef struct {
+    T3DVertPacked vertices[FRAME_VERTICES/2];
+    Triangle faces[FRAME_FACES];
+    Draw draw[FRAME_BATCHES];
+    T3DMat4FP skin[SKIN_ACTORS][SKIN_BONES];
+    T3DViewport viewport;
+    rspq_syncpoint_t busy;
+} Frame;
 
-enum { WIDTH = 320, HEIGHT = 240, TRIANGLE_LIMIT = 4096, END = UINT16_MAX };
-static const float near_clip = 0.60f;
-static const float far_clip = 48.0f;
-static Triangle queue[TRIANGLE_LIMIT];
-static uint16_t heads[MATERIAL_COUNT];
-static size_t used;
-static V3 cam_eye, cam_forward, cam_right, cam_up;
-static float cam_focal, cam_center_y;
+static Frame frame_buffers[BUFFER_COUNT] __attribute__((aligned(16)));
+static Frame *frame;
+static unsigned frame_index, skin_count;
+static Batch primitives[MATERIAL_COUNT];
+static uint16_t heads[MATERIAL_COUNT], tails[MATERIAL_COUNT];
+static unsigned used_vertices, used_faces, used_draws;
+static V3 cam_eye;
 static surface_t zbuffer;
 static sprite_t *materials[MATERIAL_COUNT];
 static sprite_t *pictures[PICTURE_COUNT];
+static float tex_s[MATERIAL_COUNT], tex_t[MATERIAL_COUNT];
+
+static void reset_materials(void)
+{
+    memset(heads,0xff,sizeof(heads));
+}
+
+static void select_material(Material material)
+{
+    const bool textured=material!=SOLID;
+    rdpq_mode_combiner(textured?RDPQ_COMBINER_TEX_SHADE:RDPQ_COMBINER_SHADE);
+    if (textured) {
+        const surface_t pixels=sprite_get_pixels(materials[material]);
+        rdpq_tex_upload(TILE0,&pixels,NULL);
+    }
+}
+
+static void reset_lighting(void)
+{
+    t3d_light_set_ambient((uint8_t[]){255,255,255,255});
+    t3d_light_set_count(0);
+}
+
+static void draw_geometry(void)
+{
+    data_cache_hit_writeback(frame->vertices,used_vertices*16);
+    for (int i=0;i<MATERIAL_COUNT;++i) {
+        if (heads[i]==END) continue;
+        const bool textured=i!=SOLID;
+        select_material(i);
+        const unsigned flags=T3D_FLAG_SHADED|T3D_FLAG_DEPTH|(textured?T3D_FLAG_TEXTURED:0);
+        unsigned last_flags=0;
+        for (uint16_t item=heads[i];item!=END;item=frame->draw[item].next) {
+            const Draw *draw=&frame->draw[item];
+            // The authored meshes and Tiny3D use opposite screen winding conventions.
+            const unsigned draw_flags=flags|(draw->cull?T3D_FLAG_CULL_FRONT:0);
+            if (last_flags!=draw_flags) {
+                t3d_state_set_drawflags(draw_flags);
+                last_flags=draw_flags;
+            }
+            t3d_vert_load(frame->vertices+draw->vertex/2,0,draw->vertices);
+            for (unsigned j=0;j<draw->faces;++j) {
+                const Triangle f=frame->faces[draw->face+j];
+                t3d_tri_draw(f.a,f.b,f.c);
+            }
+            t3d_tri_sync();
+        }
+    }
+    reset_materials();
+}
+
+static void queue_batch(Batch *batch,Material material,bool cull)
+{
+    if (!batch->face_count) return;
+    const unsigned verts=(batch->vertex_count+1)&~1u;
+    if (used_vertices+verts>FRAME_VERTICES || used_faces+batch->face_count>FRAME_FACES ||
+        used_draws==FRAME_BATCHES) {
+        draw_geometry();
+        rspq_wait();
+        used_vertices=used_faces=used_draws=0;
+    }
+    memcpy(frame->vertices+used_vertices/2,batch->vertices,verts*16);
+    memcpy(frame->faces+used_faces,batch->faces,batch->face_count*sizeof(Triangle));
+    frame->draw[used_draws]=(Draw){used_vertices,used_faces,verts,batch->face_count,END,cull};
+    if (heads[material]==END) heads[material]=used_draws;
+    else frame->draw[tails[material]].next=used_draws;
+    tails[material]=used_draws++;
+    used_vertices+=verts;
+    used_faces+=batch->face_count;
+    batch->vertex_count=batch->face_count=0;
+}
+
+static inline uint32_t channel(float value)
+{
+    return (uint32_t)(value<255?value:255);
+}
+
+static unsigned pack_vertex(Batch *batch,SceneVertex vertex,Material material,color_t tint)
+{
+    const unsigned index=batch->vertex_count++;
+    const float light=vertex.light;
+    const uint32_t color=(channel(tint.r*light)<<24)|(channel(tint.g*light)<<16)|
+                         (channel(tint.b*light)<<8)|tint.a;
+    int16_t *pos=t3d_vertbuffer_get_pos(batch->vertices,index);
+    pos[0]=vertex.position.x*WORLD_SCALE;
+    pos[1]=vertex.position.y*WORLD_SCALE;
+    pos[2]=vertex.position.z*WORLD_SCALE;
+    *t3d_vertbuffer_get_norm(batch->vertices,index)=0;
+    *t3d_vertbuffer_get_color(batch->vertices,index)=color;
+    int16_t *uv=t3d_vertbuffer_get_uv(batch->vertices,index);
+    uv[0]=vertex.u*tex_s[material];
+    uv[1]=vertex.v*tex_t[material];
+    return index;
+}
 
 static sprite_t *load_sprite(const char *path)
 {
@@ -36,6 +150,8 @@ void scene_init(void)
     (void)mounted;
     zbuffer = surface_alloc(FMT_RGBA16, WIDTH, HEIGHT);
     assertf(zbuffer.buffer != NULL, "Cannot allocate arena depth buffer");
+    t3d_init((T3DInitParams){});
+    for (int i=0;i<BUFFER_COUNT;++i) frame_buffers[i].viewport=t3d_viewport_create();
     static const char *const assets[MATERIAL_COUNT] = {
         [CANVAS_0]="rom:/canvas-0.sprite",[CANVAS_1]="rom:/canvas-1.sprite",
         [CANVAS_2]="rom:/canvas-2.sprite",[CANVAS_3]="rom:/canvas-3.sprite",
@@ -53,7 +169,11 @@ void scene_init(void)
 #include "assets/v17_materials.inc"
 #undef KIT
     };
-    for (int i=1;i<MATERIAL_COUNT;++i) materials[i] = load_sprite(assets[i]);
+    for (int i=1;i<MATERIAL_COUNT;++i) {
+        materials[i]=load_sprite(assets[i]);
+        tex_s[i]=(materials[i]->width-1)*32;
+        tex_t[i]=(materials[i]->height-1)*32;
+    }
     pictures[BLAZE_PORTRAIT] = load_sprite("rom:/portrait-blaze.sprite");
     pictures[THUNDER_PORTRAIT] = load_sprite("rom:/portrait-thunder.sprite");
     pictures[TITLE_ART] = load_sprite("rom:/title.sprite");
@@ -62,148 +182,85 @@ void scene_init(void)
     pictures[RELAMPAGO_PORTRAIT] = load_sprite("rom:/portrait-relampago.sprite");
 }
 
-void scene_begin(surface_t *surface, V3 eye, V3 target, float focal, float center_y, color_t background)
+void scene_begin(surface_t *surface,V3 eye,V3 target,float focal,float center_y,color_t background)
 {
     cam_eye=eye;
-    cam_forward=vnorm(vsub(target,eye));
-    cam_right=vnorm(vcross(cam_forward,v3(0,1,0)));
-    cam_up=vcross(cam_right,cam_forward);
-    cam_focal=focal;
-    cam_center_y=center_y;
-    used=0;
-    memset(heads,0xff,sizeof(heads));
-    rdpq_attach(surface, &zbuffer);
+    frame=&frame_buffers[frame_index];
+    frame_index=(frame_index+1)%BUFFER_COUNT;
+    if (frame->busy) rspq_syncpoint_wait(frame->busy);
+    reset_materials();
+    used_vertices=used_faces=used_draws=0;
+    skin_count=0;
+
+    T3DViewport *viewport=&frame->viewport;
+    t3d_viewport_set_projection(viewport,2*atanf((HEIGHT*.5f)/focal),.60f*WORLD_SCALE,48*WORLD_SCALE);
+    viewport->matProj.m[2][1]=(center_y-HEIGHT*.5f)/(HEIGHT*.5f);
+    const T3DVec3 position={{eye.x*WORLD_SCALE,eye.y*WORLD_SCALE,eye.z*WORLD_SCALE}};
+    const T3DVec3 focus={{target.x*WORLD_SCALE,target.y*WORLD_SCALE,target.z*WORLD_SCALE}};
+    const T3DVec3 up={{0,1,0}};
+    t3d_viewport_look_at(viewport,&position,&focus,&up);
+
+    rdpq_attach(surface,&zbuffer);
+    t3d_frame_start();
+    t3d_viewport_attach(viewport);
     rdpq_clear(background);
     rdpq_clear_z(ZBUF_MAX);
+    reset_lighting();
 }
 
-bool scene_visible(V3 outward, V3 point)
+bool scene_visible(V3 outward,V3 point)
 {
-    return vdot(outward,vsub(cam_eye,point)) > 0;
+    return vdot(outward,vsub(cam_eye,point))>0;
 }
 
-color_t scene_shade(color_t color, float factor)
+color_t scene_shade(color_t color,float factor)
 {
-    return RGBA32(clampf(color.r*factor,0,255),clampf(color.g*factor,0,255),
-                  clampf(color.b*factor,0,255),color.a);
+    return RGBA32(channel(color.r*factor),channel(color.g*factor),channel(color.b*factor),color.a);
 }
 
-static ViewVertex view(V3 world,float s,float t,float light)
+static void polygon(const SceneVertex *points,int size,Material material,color_t color)
 {
-    const V3 delta=vsub(world,cam_eye);
-    return (ViewVertex){vdot(delta,cam_right),vdot(delta,cam_up),vdot(delta,cam_forward),s,t,light};
-}
-
-static ViewVertex clip_edge(ViewVertex a,ViewVertex b)
-{
-    const float t=(near_clip-a.z)/(b.z-a.z);
-    return (ViewVertex){a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,near_clip,
-                        a.s+(b.s-a.s)*t,a.t+(b.t-a.t)*t,a.light+(b.light-a.light)*t};
-}
-
-typedef struct { float attributes[7]; unsigned outside; } ProjectedVertex;
-
-static ProjectedVertex project(ViewVertex p, float max_s, float max_t)
-{
-    enum { LEFT=1, RIGHT=2, TOP=4, BOTTOM=8, FAR=16 };
-    const float inv_w=1.0f/p.z;
-    const float x=160+cam_focal*p.x*inv_w;
-    const float y=cam_center_y-cam_focal*p.y*inv_w;
-    const float depth=clampf((1.0f-near_clip*inv_w)/(1.0f-near_clip/far_clip),0,1);
-    const unsigned outside=(x<0?LEFT:0) | (x>=WIDTH?RIGHT:0) |
-                           (y<0?TOP:0) | (y>=HEIGHT?BOTTOM:0) | (p.z>=far_clip?FAR:0);
-    return (ProjectedVertex){{x,y,depth,p.s*max_s,p.t*max_t,inv_w,p.light},outside};
-}
-
-static void submit(const ProjectedVertex *a, const ProjectedVertex *b, const ProjectedVertex *c,
-                   Material material, color_t color)
-{
-    if (a->outside & b->outside & c->outside) return;
-    if (used==TRIANGLE_LIMIT) scene_flush();
-    const float *x=a->attributes, *y=b->attributes, *z=c->attributes;
-    const float area=(y[0]-x[0])*(z[1]-x[1])-(y[1]-x[1])*(z[0]-x[0]);
-    if (fabsf(area)<0.16f) return;
-    Triangle *triangle=&queue[used];
-    memcpy(triangle->v[0],x,sizeof(triangle->v[0]));
-    memcpy(triangle->v[1],y,sizeof(triangle->v[1]));
-    memcpy(triangle->v[2],z,sizeof(triangle->v[2]));
-    triangle->color=color;
-    triangle->next=heads[material];
-    heads[material]=(uint16_t)used++;
-}
-
-static void emit(const ViewVertex *poly, int size, Material material, color_t color)
-{
-    ViewVertex clipped[6];
-    const ViewVertex *visible=poly;
-    int count=size;
-    for (int i=0; i<size; ++i) {
-        if (poly[i].z>=near_clip) continue;
-        count=0;
-        for (int j=0; j<size; ++j) {
-            const ViewVertex a=poly[(j+size-1)%size], b=poly[j];
-            if ((a.z>=near_clip)!=(b.z>=near_clip)) clipped[count++]=clip_edge(a,b);
-            if (b.z>=near_clip) clipped[count++]=b;
-        }
-        visible=clipped;
-        break;
-    }
-    if (count<3) return;
-    const float max_s=material==SOLID?0:materials[material]->width-1;
-    const float max_t=material==SOLID?0:materials[material]->height-1;
-    const ProjectedVertex first=project(visible[0],max_s,max_t);
-    ProjectedVertex previous=project(visible[1],max_s,max_t);
-    for (int i=2; i<count; ++i) {
-        const ProjectedVertex current=project(visible[i],max_s,max_t);
-        submit(&first,&previous,&current,material,color);
-        previous=current;
-    }
+    Batch *batch=&primitives[material];
+    if (batch->vertex_count+size>BATCH_VERTICES) queue_batch(batch,material,false);
+    const unsigned first=batch->vertex_count;
+    for (int i=0;i<size;++i) pack_vertex(batch,points[i],material,color);
+    batch->faces[batch->face_count++]=(Triangle){first,first+1,first+2};
+    if (size==4) batch->faces[batch->face_count++]=(Triangle){first,first+2,first+3};
 }
 
 void scene_face(V3 a,V3 b,V3 c,color_t color)
 {
-    const ViewVertex points[]={view(a,0,0,1),view(b,0,0,1),view(c,0,0,1)};
-    emit(points,3,SOLID,color);
+    const SceneVertex points[]={{a,0,0,1},{b,0,0,1},{c,0,0,1}};
+    polygon(points,3,SOLID,color);
 }
 
-void scene_indexed(const SceneVertex *vertices, int vertex_count, const SceneFace *faces,
-                   int face_count, Material material, color_t tint)
+void scene_indexed(const SceneVertex *vertices,int vertex_count,const SceneFace *faces,
+                   int face_count,Material material,color_t tint)
 {
-    typedef struct { ViewVertex view; ProjectedVertex projection; } IndexedVertex;
-    // Mesh parts share vertices. Keep the view transform for near-plane clipping
-    // and project each vertex once for all of its visible faces.
-    static IndexedVertex cached[SCENE_MESH_VERTICES];
     assert(vertex_count<=SCENE_MESH_VERTICES);
-    const float max_s=material==SOLID?0:materials[material]->width-1;
-    const float max_t=material==SOLID?0:materials[material]->height-1;
-    for (int i=0;i<vertex_count;++i) {
-        const SceneVertex *v=&vertices[i];
-        cached[i].view=view(v->position,v->u,v->v,v->light);
-        if (cached[i].view.z>=near_clip)
-            cached[i].projection=project(cached[i].view,max_s,max_t);
-    }
+    Batch batch={.vertex_count=0,.face_count=0};
+    uint8_t slots[SCENE_MESH_VERTICES];
+    memset(slots,0xff,vertex_count);
     for (int i=0;i<face_count;++i) {
         const SceneFace f=faces[i];
-        const V3 a=vertices[f.a].position, b=vertices[f.b].position, c=vertices[f.c].position;
-        if (vdot(vcross(vsub(b,a),vsub(c,a)),vsub(cam_eye,a))<=0) continue;
-        const IndexedVertex *av=&cached[f.a], *bv=&cached[f.b], *cv=&cached[f.c];
-        if (av->view.z>=near_clip && bv->view.z>=near_clip && cv->view.z>=near_clip) {
-            submit(&av->projection,&bv->projection,&cv->projection,material,tint);
-        } else {
-            const ViewVertex clipped[]={av->view,bv->view,cv->view};
-            emit(clipped,3,material,tint);
+        if (batch.vertex_count>BATCH_VERTICES-3 || batch.face_count==BATCH_FACES) {
+            queue_batch(&batch,material,true);
+            memset(slots,0xff,vertex_count);
         }
+        if (slots[f.a]==UINT8_MAX) slots[f.a]=pack_vertex(&batch,vertices[f.a],material,tint);
+        if (slots[f.b]==UINT8_MAX) slots[f.b]=pack_vertex(&batch,vertices[f.b],material,tint);
+        if (slots[f.c]==UINT8_MAX) slots[f.c]=pack_vertex(&batch,vertices[f.c],material,tint);
+        batch.faces[batch.face_count++]=(Triangle){slots[f.a],slots[f.b],slots[f.c]};
     }
+    queue_batch(&batch,material,true);
 }
 
 void scene_quad_lit(V3 a,V3 b,V3 c,V3 d,Material material,color_t tint,
                     float s0,float t0,float s1,float t1,const float light[4])
 {
-    const ViewVertex points[]={
-        view(a,s0,t1,light[0]),view(b,s1,t1,light[1]),
-        view(c,s1,t0,light[2]),view(d,s0,t0,light[3])
-    };
-    emit(points,4,material,tint);
+    const SceneVertex points[]={{a,s0,t1,light[0]},{b,s1,t1,light[1]},
+                                {c,s1,t0,light[2]},{d,s0,t0,light[3]}};
+    polygon(points,4,material,tint);
 }
 
 void scene_quad_uv(V3 a,V3 b,V3 c,V3 d,Material material,color_t tint,
@@ -245,46 +302,151 @@ void scene_bar(V3 start,V3 end,float radius,color_t color)
     }
 }
 
+static void submit_primitives(void)
+{
+    for (int i=0;i<MATERIAL_COUNT;++i) queue_batch(&primitives[i],i,false);
+    draw_geometry();
+}
+
 void scene_flush(void)
 {
-    rdpq_set_mode_standard();
-    rdpq_mode_zbuf(true,true);
-    rdpq_mode_filter(FILTER_BILINEAR);
-    rdpq_mode_persp(true);
-    for(int i=0;i<MATERIAL_COUNT;++i) {
-        if(heads[i]==END)continue;
-        const bool textured=i!=SOLID;
-        if(textured){
-            rdpq_mode_combiner(RDPQ_COMBINER_TEX_SHADE);
-            const surface_t surface=sprite_get_pixels(materials[i]);
-            rdpq_tex_upload(TILE0,&surface,NULL);
-        }else{
-            rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
-        }
-        for(uint16_t n=heads[i];n!=END;n=queue[n].next) {
-            const Triangle *t=&queue[n];
-            float p[3][10];
-            const float red=t->color.r/255.0f, green=t->color.g/255.0f, blue=t->color.b/255.0f;
-            for(int k=0;k<3;++k) {
-                const float *v=t->v[k];
-                p[k][0]=v[0];p[k][1]=v[1];p[k][2]=v[2];
-                p[k][3]=fminf(1,red*v[6]);
-                p[k][4]=fminf(1,green*v[6]);
-                p[k][5]=fminf(1,blue*v[6]);
-                p[k][6]=1;
-                p[k][7]=v[3];p[k][8]=v[4];p[k][9]=v[5];
-            }
-            rdpq_triangle(textured?&TRIFMT_ZBUF_SHADE_TEX:&TRIFMT_ZBUF_SHADE,p[0],p[1],p[2]);
-        }
-    }
-    used=0;
-    memset(heads,0xff,sizeof(heads));
+    submit_primitives();
     rdpq_set_mode_standard();
 }
+
+
+static void skin_batch(const SceneSkinPart *part, const uint16_t *vertices, int count,
+                       const Triangle *faces,int face_count, int bones)
+{
+    unsigned offset=0;
+    uint8_t slots[BATCH_VERTICES];
+    // Each cached block references its packed vertices for the life of the ROM.
+    T3DVertPacked *packed=malloc_uncached(sizeof(*packed)*BATCH_VERTICES/2);
+    assert(packed);
+    memset(packed,0,sizeof(*packed)*BATCH_VERTICES/2);
+    bool pushed=false;
+    for (int bone=0;bone<bones;++bone) {
+        const unsigned first=offset;
+        for (int i=0;i<count;++i) {
+            const SceneSkinVertex v=part->vertices[vertices[i]];
+            if (v.bone!=bone) continue;
+            assert(offset<BATCH_VERTICES);
+            slots[i]=offset;
+            int16_t *pos=t3d_vertbuffer_get_pos(packed,offset);
+            pos[0]=(v.x*WORLD_SCALE+2048)>>12;
+            pos[1]=(v.y*WORLD_SCALE+2048)>>12;
+            pos[2]=(v.z*WORLD_SCALE+2048)>>12;
+            const T3DVec3 normal={.v={v.nx/127.0f,v.ny/127.0f,v.nz/127.0f}};
+            *t3d_vertbuffer_get_norm(packed,offset)=t3d_vert_pack_normal(&normal);
+            *t3d_vertbuffer_get_color(packed,offset)=((uint32_t)part->color.r<<24)|((uint32_t)part->color.g<<16)|((uint32_t)part->color.b<<8)|part->color.a;
+            int16_t *uv=t3d_vertbuffer_get_uv(packed,offset);
+            uv[0]=v.u*tex_s[part->material]/255;
+            uv[1]=v.v*tex_t[part->material]/255;
+            ++offset;
+        }
+        if (first==offset) continue;
+        offset=(offset+1)&~1u;
+        const T3DMat4FP *matrix=t3d_segment_address(1,(void *)(uintptr_t)(bone*sizeof(T3DMat4FP)));
+        if (pushed) t3d_matrix_set(matrix,true);
+        else t3d_matrix_push(matrix);
+        t3d_vert_load(packed+first/2,first,offset-first);
+        pushed=true;
+    }
+    assert(offset<=BATCH_VERTICES);
+    t3d_matrix_pop(1);
+    for (int i=0;i<face_count;++i) {
+        t3d_tri_draw(slots[faces[i].a],slots[faces[i].b],slots[faces[i].c]);
+    }
+    t3d_tri_sync();
+}
+
+rspq_block_t *scene_build_skin(const SceneSkinPart *parts,int count,int bones)
+{
+    assert(bones<=SKIN_BONES);
+    rspq_block_begin();
+    for (int material=SOLID;material<MATERIAL_COUNT;++material) {
+        bool active=false;
+        for (int i=0;i<count;++i) {
+            const SceneSkinPart *part=&parts[i];
+            if (part->material!=material) continue;
+            if (!active) {
+                select_material(material);
+                t3d_state_set_drawflags(T3D_FLAG_SHADED|T3D_FLAG_DEPTH|T3D_FLAG_CULL_FRONT|
+                                        (material==SOLID?0:T3D_FLAG_TEXTURED));
+                active=true;
+            }
+            assert(part->vertex_count<=SCENE_MESH_VERTICES);
+            uint8_t lookup[SCENE_MESH_VERTICES];
+            uint16_t vertices[BATCH_VERTICES];
+            Triangle triangles[BATCH_FACES];
+            memset(lookup,0xff,part->vertex_count);
+            int vertex_count=0,face_count=0,padded_count=0;
+            int per_bone[SKIN_BONES]={0};
+            for (int j=0;j<part->face_count;++j) {
+                const SceneFace f=part->faces[j];
+                if (padded_count>BATCH_VERTICES-6 || face_count==BATCH_FACES) {
+                    skin_batch(part,vertices,vertex_count,triangles,face_count,bones);
+                    memset(lookup,0xff,part->vertex_count);
+                    memset(per_bone,0,sizeof(per_bone));
+                    vertex_count=face_count=padded_count=0;
+                }
+                const uint16_t corners[]={f.a,f.b,f.c};
+                for (int k=0;k<3;++k) {
+                    const unsigned v=corners[k];
+                    if (lookup[v]!=UINT8_MAX) continue;
+                    const unsigned bone=part->vertices[v].bone;
+                    assert(bone<bones);
+                    padded_count+=2*(per_bone[bone]++%2==0);
+                    lookup[v]=vertex_count;
+                    vertices[vertex_count++]=v;
+                }
+                triangles[face_count++]=(Triangle){lookup[f.a],lookup[f.b],lookup[f.c]};
+            }
+            if (face_count) skin_batch(part,vertices,vertex_count,triangles,face_count,bones);
+        }
+    }
+    return rspq_block_end();
+}
+
+void scene_draw_skin(rspq_block_t *skin,const SceneTransform *bones,int count)
+{
+    submit_primitives();
+    assert(skin_count<SKIN_ACTORS && count<=SKIN_BONES);
+    T3DMat4FP *matrices=frame->skin[skin_count++];
+    for (int i=0;i<count;++i) {
+        const SceneTransform b=bones[i];
+        const T3DMat4 matrix={.m={
+            {b.x.x,b.x.y,b.x.z,0},{b.y.x,b.y.y,b.y.z,0},{b.z.x,b.z.y,b.z.z,0},
+            {b.origin.x*WORLD_SCALE,b.origin.y*WORLD_SCALE,b.origin.z*WORLD_SCALE,1}
+        }};
+        t3d_mat4_to_fixed(matrices+i,&matrix);
+    }
+    data_cache_hit_writeback(matrices,count*sizeof(*matrices));
+    // Reuse the same geometry block at any pose by changing its matrix segment.
+    t3d_segment_set(1,matrices);
+    t3d_light_set_ambient((uint8_t[]){168,168,168,255});
+    t3d_light_set_directional(0,(uint8_t[]){99,99,99,255},&(T3DVec3){.v={-.28f,.86f,.43f}});
+    t3d_light_set_directional(1,(uint8_t[]){46,46,46,255},&(T3DVec3){.v={.55f,.27f,-.79f}});
+    t3d_light_set_count(2);
+    rspq_block_run(skin);
+    reset_lighting();
+}
+
 
 void scene_end(void)
 {
     rdpq_detach_show();
+    if (frame) {
+        frame->busy=rspq_syncpoint_new();
+        frame=NULL;
+    }
+}
+
+void scene_finish(void (*ready)(void *),void *context)
+{
+    rdpq_detach_cb(ready,context);
+    frame->busy=rspq_syncpoint_new();
+    frame=NULL;
 }
 
 void picture_draw(Picture picture,float x,float y,float scale)

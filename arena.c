@@ -49,7 +49,7 @@ static void ring(void)
     const color_t rope=RGBA32(173,48,45,255);
     const color_t canvas_trim=RGBA32(74,91,113,255);
     scene_box(v3(-3.58f,-.77f,-3.58f),v3(7.16f,.66f,7.16f),APRON,white);
-    scene_box(v3(-3.54f,-.11f,-3.54f),v3(7.08f,.10f,7.08f),SOLID,canvas_trim);
+    scene_box(v3(-3.54f,-.11f,-3.54f),v3(7.08f,.07f,7.08f),SOLID,canvas_trim);
     for(int z=0;z<2;++z)for(int x=0;x<2;++x){
         const float l=-3.53f+x*3.53f,n=-3.53f+z*3.53f;
         scene_quad(v3(l,0,n+3.53f),v3(l+3.53f,0,n+3.53f),
