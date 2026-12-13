@@ -51,6 +51,13 @@ static void open_clinch(Match *match, int player, GrappleTier tier)
     assert(match->clinch.owner == player && match->clinch.tier == tier);
 }
 
+// Holding A is the wind-up for a strong grapple, so the grab itself is no slower to land than a quick one.
+static void strong_grab_is_not_slower(void)
+{
+    assert(moves[STRONG_TIE_UP].timing.contact <= moves[QUICK_TIE_UP].timing.contact);
+    assert(moves[STRONG_TIE_UP].timing.duration <= moves[QUICK_TIE_UP].timing.duration);
+}
+
 static void grapples_and_wear(void)
 {
     static const GrappleTarget targets[] = {GRAPPLE_BODY, GRAPPLE_ARM, GRAPPLE_LEG};
@@ -419,6 +426,7 @@ int main(void)
     singles_routes();
     attack_commands();
     grapples_and_wear();
+    strong_grab_is_not_slower();
     pressure_and_counters();
     finish_pin_and_rematch();
     opening_exchanges();

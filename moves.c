@@ -58,7 +58,8 @@ const Move moves[MOVE_COUNT] = {
     [STRONG_TIE_UP] = {
         .name = "Strong grapple", .animation = ANIM_REACH, .position = GRAPPLE_ENTRY,
         .tier = STRONG_GRAPPLE, .reach = 1.18f,
-        .timing = { .contact = 22, .duration = 35 },
+        // Holding A is the wind-up, so the grab itself comes out as fast as a quick one.
+        .timing = { .contact = 16, .duration = 25 },
     },
     [SNAPDOWN] = {
         .pair = PAIR_ScoopDrop, .name = "Snapdown", .animation = ANIM_SNAP, .position = CLINCH_MOVE,
