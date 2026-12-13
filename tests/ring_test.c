@@ -33,7 +33,7 @@ static void incoming(Match *m,MoveContext ctx,MoveCommand cmd)
     Wrestler *b=&m->wrestler[1];
     b->move=wrestler_move(m->config.lineup[1],ctx,cmd);
     assert(b->move);
-    b->age=moves[b->move].timing.reverse_from;
+    b->age=match_counter_start(m,1-(int)(b-m->wrestler));
 }
 
 static void check_route(int model,int slot)
@@ -239,7 +239,7 @@ static void sequences(int model)
     tick(&m,(Input){.strike_released=true});
     assert(moves[a->move].position==DIVE_MOVE);
     Match flying=m;
-    advance(&m,moves[a->move].timing.reverse_from);
+    advance(&m,match_counter_start(&m,1-(int)(a-m.wrestler)));
     assert(match_counter_open(&m,1));
     match_update(&m,(Input[2]){{.x=0},{.reverse=true}});
     assert(a->zone==MAT && !a->move && !a->lift && a->stagger);

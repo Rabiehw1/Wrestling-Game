@@ -4,6 +4,8 @@
 
 enum { PIN_CONDITION = 38, FINISH_CONDITION = 26 };
 enum { CLINCH_TICKS = 66, MISS_COUNTER_TICKS = 16, PIN_SETTLE_TICKS = 10 };
+// Every move's reversal window is the same length and closes at contact.
+enum { REVERSAL_WINDOW = 10 };
 static const float body_spacing = .72f;
 static const float pin_reach = 1.24f;
 
@@ -334,8 +336,11 @@ int match_counter_start(const Match *match, int defender)
     const MoveTiming *timing = &moves[other->move].timing;
     int shift = (other->momentum - w->momentum) / 25 + match_condition(w) / 18;
     if (w->fired_up) shift -= 3;
-    const int latest = timing->contact - 2 - timing->reverse_from;
-    return timing->reverse_from + clamp_int(shift, -timing->reverse_from + 1, latest > 0 ? latest : 0);
+    // Every move gives the same reaction time: the window opens a fixed span before contact,
+    // so slow, heavy moves are no easier to read than quick ones.
+    const int opens = timing->contact > REVERSAL_WINDOW ? timing->contact - REVERSAL_WINDOW : 1;
+    const int latest = timing->contact - 2 - opens;
+    return opens + clamp_int(shift, -opens + 1, latest > 0 ? latest : 0);
 }
 
 bool match_counter_open(const Match *match, int defender)

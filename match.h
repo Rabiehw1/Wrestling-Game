@@ -26,7 +26,7 @@ typedef enum {
 } MoveId;
 
 typedef struct {
-    int contact, duration, reverse_from;
+    int contact, duration;
 } MoveTiming;
 
 typedef struct {

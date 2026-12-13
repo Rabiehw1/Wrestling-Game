@@ -121,7 +121,7 @@ static void pressure_and_counters(void)
         match = nearby(VOLT_MODEL, RELAMPAGO_MODEL);
         step(&match, attacker, (Input){.strike = true});
         id = match.wrestler[attacker].move;
-        wait(&match, moves[id].timing.reverse_from - 1);
+        wait(&match, match_counter_start(&match, defender) - 1);
         assert(step(&match, defender, (Input){.reverse = true}) == MATCH_COUNTER);
         assert(match.wrestler[attacker].move == NO_MOVE);
         assert(match.wrestler[defender].momentum == 20);
@@ -131,7 +131,7 @@ static void pressure_and_counters(void)
         match = nearby(VOLT_MODEL, RELAMPAGO_MODEL);
         open_clinch(&match, attacker, STRONG_GRAPPLE);
         step(&match, attacker, (Input){.strike = true});
-        wait(&match, moves[BODY_SLAM].timing.reverse_from - 1);
+        wait(&match, match_counter_start(&match, defender) - 1);
         assert(step(&match, defender, (Input){.reverse = true}) == MATCH_COUNTER);
         assert(match.clinch.owner < 0);
         assert(!match.wrestler[defender].down);

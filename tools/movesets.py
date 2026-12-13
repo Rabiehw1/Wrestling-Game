@@ -99,6 +99,9 @@ def enum(prefix, values, typename):
     return "typedef enum {\n    " + ",\n    ".join(prefix+v for v in values) + ",\n    "+prefix+"COUNT\n} "+typename+";"
 
 
+LIGHT_STRIKE = (12, 25)  # contact and recovery at 60 Hz
+
+
 def compile_tables(root):
     slots, actions, roster, profiles = load(root)
     ordered = sorted(slots, key=int)
@@ -152,6 +155,10 @@ def compile_tables(root):
         if action in refined and ctx in ("FRONT_QUICK","FRONT_STRONG","REAR_QUICK","REAR_STRONG"):
             hit, length = refined[action]
             impact, duration = (hit*60+12)//24, (length*60+12)//24
+        # Light hand strikes share one timing for every wrestler, so no one wins exchanges on
+        # animation length alone. The pose follows the move's timing, so the take plays to fit.
+        if ctx == "STANDING_CLOSE" and "pose" not in events:
+            impact, duration = LIGHT_STRIKE
         require(impact < duration, f"bad timing for {action}")
         strong = ctx.endswith("_STRONG")
         standing = ctx in ("STANDING","STANDING_CLOSE","STANDING_FAR")
@@ -212,7 +219,7 @@ def compile_tables(root):
         reach = 1.85 if pos in ("RING_MOVE","ASSIST_MOVE","DIVE_MOVE","RETURN_MOVE") else 1.62 if running else 1.43
         defs.append(f'    [{code}] = {{.name = "{label}", .animation = ANIM_{anim}, .position = {pos}, '
                     f'.tier = {"STRONG" if strong else "QUICK"}_GRAPPLE, .reach = {reach}f, .cost = {cost}, '
-                    f'{flags}, .timing = {{{impact}, {duration}, {max(1,impact//3)}}}, '
+                    f'{flags}, .timing = {{{impact}, {duration}}}, '
                     f'.effect = {{{target}, {wear if active else 0}, {0 if special or not active else 14}, {stagger}, {down}}}}},')
     return {"move_types.h":header,"move_ids.inc":[f"    {x}," for x in variants.values()],
             "move_sets.inc":tables,"move_defs.inc":defs}
