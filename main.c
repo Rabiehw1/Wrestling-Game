@@ -91,14 +91,15 @@ static void opening(surface_t *surface,uint64_t time)
 
 static float entrance_side(FighterModel model)
 {
-    return model==VOLT_MODEL?-1.0f:model==ATLAS_MODEL?1.0f:.52f;
+    return model==VOLT_MODEL?-1.0f:model==ATLAS_MODEL?1.0f:model==BLAZE_MODEL?-.72f:model==THUNDER_MODEL?.83f:.52f;
 }
 
 static Wrestler entrance_actor(FighterModel model,float t,FighterDirection *direction)
 {
     const float side=entrance_side(model);
+    const bool power=model==ATLAS_MODEL || model==THUNDER_MODEL;
     if(t<5.2f){
-        const float step=t*(model==ATLAS_MODEL?7.6f:model==RELAMPAGO_MODEL?10.7f:9.9f);
+        const float step=t*(power?7.6f:model==RELAMPAGO_MODEL?10.7f:9.9f);
         *direction=(FighterDirection){WALK_ON,-.68f+sinf(step*2)*.019f,0,t};
         return (Wrestler){.x=side*.39f,.z=-11.3f+6.7f*t/5.2f,
                          .angle=1.57f+sinf(t*2)*.12f,.step=step,.walk=1};
@@ -115,8 +116,8 @@ static Wrestler entrance_actor(FighterModel model,float t,FighterDirection *dire
     else if(model==RELAMPAGO_MODEL)
         *direction=(FighterDirection){SHOWBOAT,0,clampf((t-8)/2.20f,0,1),t};
     else
-        *direction=(FighterDirection){model==ATLAS_MODEL?ATLAS_STOMP:VOLT_SALUTE,0,
-                   model==ATLAS_MODEL?pose*(.79f+.21f*sinf((t-8)*7)):pose,t};
+        *direction=(FighterDirection){power?ATLAS_STOMP:VOLT_SALUTE,0,
+                   power?pose*(.79f+.21f*sinf((t-8)*7)):pose,t};
     return (Wrestler){.x=side*(.39f+walk*1.30f),.z=-2.68f+walk*.9f,
                       .angle=1.57f+side*walk*.52f,.step=t*9.1f,.walk=t<8?1:0};
 }
@@ -199,16 +200,23 @@ static void roster_select(surface_t *surface,const Show *show)
     caption(12,36,show->selecting==0?"SELECT PLAYER 1":show->local_players?"SELECT PLAYER 2":"SELECT CPU WRESTLER");
     for (int i=0; i<ROSTER_COUNT; ++i) {
         const WrestlerProfile *p=&profiles[i];
-        const int x=9+i*103;
+        const int x=10+i*61;
         const bool active=i==selected;
-        panel(x,48,96,123,active?p->accent:border);
-        panel(x+2,50,92,119,panel_body);
-        panel(x+12,58,72,72,block);
-        picture_draw(p->portrait,x+16,62,2);
-        caption(x+7,145,p->name);
-        if (show->lineup[0]==i) caption(x+8,162,"P1");
-        if (show->lineup[1]==i) caption(x+69,162,show->local_players?"P2":"CPU");
+        panel(x,48,56,89,active?p->accent:border);
+        panel(x+2,50,52,85,panel_body);
+        panel(x+4,54,48,48,block);
+        picture_draw(p->portrait,x+4,54,1.5f);
+        const char *label=i==VOLT_MODEL?"VOLT":i==ATLAS_MODEL?"ATLAS":p->name;
+        rdpq_text_print(&(rdpq_textparms_t){.align=ALIGN_CENTER,.width=56,.char_spacing=-1},
+                        DISPLAY_FONT,x,116,label);
+        if (show->lineup[0]==i) caption(x+20,129,"P1");
+        if (show->lineup[1]==i) caption(x+18,129,show->local_players?"P2":"CPU");
     }
+    panel(10,144,300,32,panel_body);
+    panel(10,144,3,32,profiles[selected].accent);
+    caption(19,157,profiles[selected].name);
+    caption(19,169,profiles[selected].signature);
+    caption(141,157,profiles[selected].billing);
     static const char *const levels[CPU_LEVELS]={"Easy","Standard","Hard"};
     if (show->local_players) caption(12,188,"LOCAL 2 PLAYER     L Change mode");
     else rdpq_text_printf(NULL,DISPLAY_FONT,12,188,"VS CPU  %s     L Mode   R Level",levels[show->cpu_level]);
@@ -429,7 +437,7 @@ static void render_match(surface_t *surface,const Match *match,Show *show,uint64
             direction.action=cover==i?PIN_COVER:PINNED;
         } else if (winner>=0) {
             direction.action=winner!=i?PINNED:model==RELAMPAGO_MODEL?CELEBRATE:
-                             model==ATLAS_MODEL?ATLAS_STOMP:VOLT_SALUTE;
+                             (model==ATLAS_MODEL || model==THUNDER_MODEL)?ATLAS_STOMP:VOLT_SALUTE;
             direction.phase=clampf((now-show->won_at)/2400.0f,0,1);
             if (winner==i) actor.angle=1.35f;
         } else if (clinch>=0) {

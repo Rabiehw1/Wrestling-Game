@@ -53,5 +53,31 @@ static const WrestlerProfile profiles[ROSTER_COUNT] = {
             "Now he wears the colors of that old marquee.",
             "Look for the lightning before the first jab."
         }
+    },
+    [BLAZE_MODEL] = {
+        .name = "BLAZE", .portrait = BLAZE_PORTRAIT, .theme = BLAZE_SCORE, .height = 1.84f,
+        .accent = {255,128,46,255}, .backdrop = {42,17,24,255},
+        .billing = "SUNSET STRIP / 249 LB",
+        .entrance = "BRUSH FIRE",
+        .signature = "SIGNATURE: HIGH ARC",
+        .story = {
+            "Blaze painted the signs at his first arena.",
+            "One night the headliner missed the call.",
+            "He put the last of the paint on his face",
+            "and walked through the curtain himself."
+        }
+    },
+    [THUNDER_MODEL] = {
+        .name = "THUNDER", .portrait = THUNDER_PORTRAIT, .theme = THUNDER_SCORE, .height = 1.85f,
+        .accent = {133,186,255,255}, .backdrop = {11,22,42,255},
+        .billing = "STORM POINT / 271 LB",
+        .entrance = "ROLLING THUNDER",
+        .signature = "SIGNATURE: THUNDER FALL",
+        .story = {
+            "Thunder used to haul the ring from town to town.",
+            "He learned the ropes from the visiting crews.",
+            "Now he waits for the crowd to stamp its feet",
+            "before he brings the Thunder Fall down."
+        }
     }
 };

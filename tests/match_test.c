@@ -191,7 +191,7 @@ static void finish_pin_and_rematch(void)
         wait(&match, 25);
         open_clinch(&match, 0, STRONG_GRAPPLE);
         step(&match, 0, (Input){.strike = true});
-        wait(&match, moves[BODY_SLAM].timing.duration);
+        wait(&match, moves[w->move].timing.duration);
         step(&match, 0, (Input){.pin = true});
         assert(match.pin.cover == 0);
         wait(&match, count * match.config.rules->pin_counts - 1);
@@ -240,6 +240,8 @@ static void complete_move_sets(void)
     assert(!move_binding(0) && !move_binding(140) && !move_assignment(SET_COUNT,1));
     assert(!wrestler_move(REFEREE_MODEL,CTX_FRONT_QUICK,CMD_A));
     assert(!move_slot(CTX_REAR_QUICK,CMD_SPECIAL));
+    assert(wrestler_styles[BLAZE_MODEL].set==SET_blaze);
+    assert(wrestler_styles[THUNDER_MODEL].set==SET_thunder);
     assert(!strcmp(move_assignment(SET_blaze,17)->action,"HighArc"));
     assert(!strcmp(move_assignment(SET_thunder,17)->action,"ThunderFall"));
     assert(moves[wrestler_move(VOLT_MODEL,CTX_TEAM_FRONT,CMD_A)].position == ASSIST_MOVE);

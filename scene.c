@@ -48,9 +48,14 @@ void scene_init(void)
         [BOOTS_VOLT]="rom:/boots-volt.sprite",[BOOTS_ATLAS]="rom:/boots-atlas.sprite",
         [BOOTS]="rom:/boots.sprite",
         [FACE_VOLT]="rom:/head-volt.sprite",[FACE_ATLAS]="rom:/head-atlas.sprite",
-        [REFEREE_SHIRT]="rom:/referee-shirt.sprite"
+        [REFEREE_SHIRT]="rom:/referee-shirt.sprite",
+#define KIT(id, path) [id]=path,
+#include "assets/v17_materials.inc"
+#undef KIT
     };
     for (int i=1;i<MATERIAL_COUNT;++i) materials[i] = load_sprite(assets[i]);
+    pictures[BLAZE_PORTRAIT] = load_sprite("rom:/portrait-blaze.sprite");
+    pictures[THUNDER_PORTRAIT] = load_sprite("rom:/portrait-thunder.sprite");
     pictures[TITLE_ART] = load_sprite("rom:/title.sprite");
     pictures[VOLT_PORTRAIT] = load_sprite("rom:/portrait-volt.sprite");
     pictures[ATLAS_PORTRAIT] = load_sprite("rom:/portrait-atlas.sprite");

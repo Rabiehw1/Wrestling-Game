@@ -366,7 +366,9 @@ void fighter_draw(const Wrestler *w, FighterModel model, FighterDirection direct
     const float fall=fminf(1,fabsf(pose.fall)/1.52f);
     if (direction.lift>=0) shadow(w->x,w->z,w->angle+(pose.fall>0?pi:0),fall,atlas);
     const V3 origin=v3(w->x,direction.lift+(w->state==HANGING?1.99f:fall*.245f),w->z);
-    if (model==RELAMPAGO_MODEL) {
+    if (model==BLAZE_MODEL || model==THUNDER_MODEL) {
+        kit_mesh_draw(model,origin,w->angle,&pose);
+    } else if (model==RELAMPAGO_MODEL) {
         float phase=0;
         const RelampagoClip clip=relampago_action(w,direction,&phase);
         relampago_mesh_draw(origin,w->angle,&pose,clip,phase);

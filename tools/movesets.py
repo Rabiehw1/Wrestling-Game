@@ -168,7 +168,7 @@ def compile_tables(root):
             pos = "GROUND_MOVE"
         elif (tie and not (ctx == "FRONT_STRONG" and special)) or ctx.startswith(("CORNER_FRONT_", "CORNER_REAR_")):
             pos = "CLINCH_MOVE"
-        elif standing or running or ctx == "DUCK":
+        elif standing or running or ctx == "DUCK" or (ctx == "FRONT_STRONG" and special):
             pos = "STANDING_MOVE"
         else:
             pos = "RING_MOVE"

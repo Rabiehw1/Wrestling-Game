@@ -141,9 +141,12 @@ void arena_draw(int entrance,float time)
 void arena_effects(int wrestler,float time)
 {
     const bool atlas=wrestler==ATLAS_MODEL, flash=wrestler==RELAMPAGO_MODEL;
-    const color_t bright=flash?RGBA32(255,219,100,255):atlas?RGBA32(255,196,91,255):RGBA32(138,232,255,255);
-    const color_t faint=flash?RGBA32(202,64,70,255):atlas?RGBA32(158,55,27,255):RGBA32(42,119,189,255);
-    const float lift=flash?2.48f:atlas?2.10f:1.42f;
+    const bool blaze=wrestler==BLAZE_MODEL, thunder=wrestler==THUNDER_MODEL;
+    const color_t bright=blaze?RGBA32(255,152,42,255):thunder?RGBA32(223,241,255,255):
+                         flash?RGBA32(255,219,100,255):atlas?RGBA32(255,196,91,255):RGBA32(138,232,255,255);
+    const color_t faint=blaze?RGBA32(235,46,79,255):thunder?RGBA32(74,111,239,255):
+                        flash?RGBA32(202,64,70,255):atlas?RGBA32(158,55,27,255):RGBA32(42,119,189,255);
+    const float lift=blaze?2.31f:thunder?1.95f:flash?2.48f:atlas?2.10f:1.42f;
     for(int i=0;i<32;++i) {
         const float age=fmodf(time*(atlas?1.52f:1.82f)+i*.173f,1);
         const float side=i&1?1:-1;
@@ -155,7 +158,7 @@ void arena_effects(int wrestler,float time)
         scene_face(v3(x,y,z),v3(x+width,y-.11f,z+.03f),
                    v3(x-side*.092f,y-.23f,z+.065f),i%3?bright:faint);
     }
-    if (flash && fmodf(time,.72f)<.13f) {
+    if ((flash || thunder) && fmodf(time,thunder?1.12f:.72f)<.13f) {
         for (int side=-1; side<=1; side+=2) {
             const V3 high=v3(side*1.44f,2.50f,-10.97f), bend=v3(side*1.04f,1.46f,-10.89f);
             const V3 fork=v3(side*1.51f,1.60f,-10.84f), low=v3(side*.96f,.66f,-10.78f);
@@ -164,7 +167,7 @@ void arena_effects(int wrestler,float time)
             scene_bar(fork,low,.026f,bright);
         }
     }
-    if(!atlas && !flash) {
+    if(!atlas && !flash && !thunder) {
         const float lead=-6.8f-sinf(time*2.1f)*3;
         for(int i=0;i<7;++i){
             const float x=-1.04f+i*.30f;

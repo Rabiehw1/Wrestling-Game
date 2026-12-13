@@ -11,7 +11,7 @@
 
 The 139 slots are mandatory for every profile. The 79 proposed and 60 established inputs have the same validation and dispatch rules. The flag records design provenance only. The display input describes the human gesture. The context and command form its machine key. Reusing an action is allowed. Missing slots, duplicates, unknown actions, incompatible contexts and missing roster profiles fail validation. C assertions check roster size and order.
 
-Blaze and Thunder preserve the two spreadsheet columns as templates. Volt and Relampago start from Blaze, Atlas from Thunder. The playable profiles retain their native short strikes, six limb-targeting clinch moves and individual finishers. Each CSV stands alone. Template changes do not propagate to existing wrestlers.
+Blaze and Thunder use the two original spreadsheet profiles directly. Volt and Relampago start from Blaze, Atlas from Thunder. Those three profiles retain their native short strikes, six limb-targeting clinch moves and individual finishers. Each CSV stands alone. Template changes do not propagate to existing wrestlers.
 
 | Native context | Available IDs |
 | --- | --- |
@@ -24,7 +24,7 @@ For example, slot 7 is a quick front tie followed by Up+B. Volt uses HipToss and
 
 ## Match controls
 
-All 139 slots have a gameplay or presentation route. Use the D-pad to move or aim. Flick the analog stick for gestures and return it to center before the next gesture. Specials require 70 Momentum. Blaze and Thunder remain templates. Volt, Atlas and Relampago are selectable.
+All 139 slots have a gameplay or presentation route. Use the D-pad to move or aim. Flick the analog stick for gestures and return it to center before the next gesture. Specials require 70 Momentum. Volt, Atlas, Relampago, Blaze and Thunder are selectable.
 
 | Situation | Controls |
 | --- | --- |
@@ -42,7 +42,7 @@ All 139 slots have a gameplay or presentation route. Use the D-pad to move or ai
 | Taunts | Flick up, sideways or down while standing, or use the stick while ducking, running at the ropes, in a corner, on the apron or on top. Available specials take priority. Use the stick during an entrance or after a win for a pose. |
 | Partner assists | Hold C-Right and press A from front, rear, or on a rebound. Add a direction for a sandwich. B calls a strike, sends an opponent outside at the ropes, or sends them in from the apron. Assists use a temporary third wrestler and a seven-second cooldown. Singles rules remain in effect. |
 
-The host tests exercise profile selection for all three playable models, damage at contact for attacks, and linked sequences for whips, inversions, ring movement and submissions. They do not measure animation quality, controller feel or console performance.
+The host tests exercise profile selection for all five playable models, damage at contact for attacks, and linked sequences for whips, inversions, ring movement and submissions. They do not measure animation quality, controller feel or console performance.
 
 The clip roles, events, and states describe the source animation inventory. The compiler converts authored 24 Hz event frames to 60 Hz match ticks. It assigns provisional wear and knockdown by move type. The console uses existing procedural poses for new actions until dedicated clips are imported. Native moves keep their authored definitions in moves.c. The original 70-point special threshold remains in effect.
 

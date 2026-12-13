@@ -85,7 +85,7 @@ class Model:
         v = self.doc["bufferViews"][a["bufferView"]]
         if "sparse" in a or v["buffer"] != 0:
             raise ValueError("The body import requires ordinary embedded accessors")
-        shape = {"SCALAR": 1, "VEC3": 3, "VEC4": 4, "MAT4": 16}[kind]
+        shape = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}[kind]
         if a["type"] != kind:
             raise ValueError("Unexpected body accessor type")
         format_code = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}

@@ -25,3 +25,7 @@ Relampago uses the supplied rigged GLB's full red-and-gold costume, mask, and or
     python tools/import_relampago_rig.py "path/to/Relampago-Rigged.glb" assets/relampago_rig.inc assets/portrait-relampago.png
 
 Matches use lighter models generated from the baked originals. The entrance models retain their full geometry. Run python tools/make_match_meshes.py with NumPy after rebaking either original mesh to refresh the match models.
+
+## Blaze and Thunder
+
+The supplied Blaze-V17.glb and Thunder-V17.glb provide the 1,800-triangle meshes, UVs and colors. Run `python3 tools/import_v17.py /path/to/out` with NumPy and Pillow to regenerate the checked-in C data, portraits and textures. Normal builds need only the generated assets. The shared 16-joint rig binds each group of fingers to its palm. Each RGBA16 texture occupies at most 4 KiB of texture memory. The music generator includes both entrance themes. Runtime music loading retains up to two tracks for crossfades.

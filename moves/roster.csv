@@ -2,3 +2,5 @@ model,profile,preferred,strong_chance
 VOLT_MODEL,volt,ARM,38
 ATLAS_MODEL,atlas,BODY,66
 RELAMPAGO_MODEL,relampago,LEG,25
+BLAZE_MODEL,blaze,ARM,50
+THUNDER_MODEL,thunder,BODY,70

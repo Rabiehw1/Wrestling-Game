@@ -1,6 +1,6 @@
 # Wrestling Game
 
-An original 3D Nintendo 64 wrestling game. Pick Volt Mercer, Atlas Cinder, or Relampago for a singles match at Breakwater Arena against the CPU or a second player.
+An original 3D Nintendo 64 wrestling game. Pick Volt Mercer, Atlas Cinder, Relampago, Blaze, or Thunder for a singles match at Breakwater Arena against the CPU or a second player.
 
 ## Controls
 
@@ -37,7 +37,7 @@ The arena uses depth-buffered geometry, textured crowds and ring surfaces, artic
 
 ## Wrestlers and entrances
 
-The showcase plays all three entrances. Confirm both wrestlers in the roster to watch the selected matchup's entrances before the bell.
+The showcase plays all five entrances. Confirm both wrestlers in the roster to watch the selected matchup's entrances before the bell.
 
 ### Volt Mercer
 
@@ -64,3 +64,14 @@ Relampago grew up running lights at a neighborhood ring. An empty card gave him 
 **Flash of Lightning.** Gold sparks and lightning frame the ramp. Relampago steps through the ropes and raises both hands as the arena lights come up.
 
 Relampago uses the supplied jab animation for his standing strike and the final burst of Lightning Jab. The fist reaches full extension on the contact tick. His hit reaction and celebration also use the supplied clips.
+
+### Blaze and Thunder
+
+Pick Blaze on the fourth card and Thunder on the fifth. Press **Start** to jump into the match or confirm both picks with **A** for entrances. For a signature move, build 70 Momentum, hold **A** for a strong front grapple, then flick the stick.
+
+| Wrestler | Signature | CPU preference | Entrance |
+| --- | --- | --- | --- |
+| Blaze | High Arc | Arms | Brush Fire |
+| Thunder | Thunder Fall | Body | Rolling Thunder |
+
+Both use the supplied V17 geometry with the game’s procedural match poses. The paired Exchange showcase animation is separate from the in-game move system.
