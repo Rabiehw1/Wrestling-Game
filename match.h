@@ -4,6 +4,8 @@
 #include "build/move_types.h"
 
 enum { FIGHTERS = 2, MATCH_HZ = 60, MOMENTUM_LIMIT = 100, WEAR_LIMIT = 100 };
+// Match flow: moves deal a share of their listed wear so a match has room to swing back and forth.
+enum { WEAR_PERCENT = 30, RECENT_MOVES = 3, HOT_MOMENTUM = 70, COLD_MOMENTUM = 25 };
 enum { STRONG_STRIKE_HOLD = 14, STRONG_GRAPPLE_HOLD = 22, ACTION_BUFFER_TICKS = 10, KICKOUT_MIN_TICKS = 14 };
 
 typedef enum { VOLT_MODEL, ATLAS_MODEL, RELAMPAGO_MODEL, BLAZE_MODEL, THUNDER_MODEL, ROSTER_COUNT, REFEREE_MODEL = ROSTER_COUNT } FighterModel;
@@ -97,7 +99,7 @@ typedef struct {
 } Input;
 
 typedef enum { ACTION_NONE, ACTION_STRIKE, ACTION_HEAVY, ACTION_COMBO, ACTION_GRAPPLE, ACTION_PIN, ACTION_FINISH } QueuedAction;
-typedef enum { NO_CUE, REVERSED, MISSED_COUNTER, KICKED_OUT, LOST_GRIP } MatchCue;
+typedef enum { NO_CUE, REVERSED, MISSED_COUNTER, KICKED_OUT, LOST_GRIP, FIRED_UP, WON_STRUGGLE } MatchCue;
 typedef struct {
     float x, z, angle, step, walk;
     int momentum, wear[BODY_PARTS];
@@ -124,6 +126,8 @@ typedef struct {
     int buffer;
     MatchCue cue;
     int cue_left;
+    MoveId recent[RECENT_MOVES];
+    int fired_up;
 } Wrestler;
 
 typedef enum { NO_FINISH, PINFALL, SUBMISSION } MatchFinish;
@@ -176,6 +180,11 @@ typedef enum {
 void match_start(Match *match, MatchConfig config);
 unsigned match_update(Match *match, const Input input[FIGHTERS]);
 int match_damage(const Wrestler *w);
+int match_condition(const Wrestler *w);
+int match_scaled_wear(const Wrestler *attacker, const Move *move);
+int match_scaled_gain(const Wrestler *attacker, const Move *move);
+int match_knockdown_ticks(const Wrestler *victim, const Move *move);
+int match_counter_start(const Match *match, int defender);
 bool match_can_pin(const Match *match, int player);
 bool match_counter_open(const Match *match, int defender);
 bool match_attack_reaches(const Match *match, int attacker);

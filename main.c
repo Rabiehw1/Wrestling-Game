@@ -325,6 +325,8 @@ static const char *action_caption(const Match *match,int player)
         case MISSED_COUNTER: return "Counter missed";
         case KICKED_OUT: return "Kickout";
         case LOST_GRIP: return "Grip broken";
+        case FIRED_UP: return "Fired up";
+        case WON_STRUGGLE: return "Won the tie-up";
         case NO_CUE: break;
         }
     }

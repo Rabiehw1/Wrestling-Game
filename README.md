@@ -24,6 +24,17 @@ An original 3D Nintendo 64 wrestling game. Pick Volt Mercer, Atlas Cinder, Relam
 
 Local matches use Nintendo 64 controller ports 1 and 2. The CPU mode uses port 1. Each wrestler's HUD shows Momentum and damage to the head, arms, body, and legs. Leg damage slows movement and arm damage makes grapples harder to hold.
 
+## Match flow
+
+Matches build in stages instead of ending after a few moves.
+
+- **Damage builds slowly.** Moves deal a share of their listed wear, and the same move repeated back to back does half as much each time.
+- **Momentum swings both ways.** Landing moves raises it, taking them lowers it, and a reversal costs the attacker. A wrestler well ahead on momentum gets an earlier reversal window; a beaten one gets a later one.
+- **Tie-ups are contested.** Press **A** as the opponent's grab lands to fight it; the wrestler with more momentum and less damage wins the tie-up.
+- **Pins need a worn opponent.** A fresh wrestler kicks out at two automatically, even after a finisher. Kicking out late in a match fires the wrestler up: a momentum surge, shorter staggers and an earlier reversal window for a few seconds.
+- **Getting up takes longer as damage builds**, and the attacker always gets a moment to follow up after a big move.
+- **The CPU plays the match in phases:** it feels out the opponent early, works its preferred body part, follows up on downed opponents, saves pins for worn opponents and finishers for the closing stretch, and reverses more when it has momentum.
+
 ## Wrestler move sets
 
 Every wrestler must fill all 139 [move slots](moves/slots.csv), including provisional inputs.
@@ -31,7 +42,7 @@ See [adding a wrestler](docs/movesets.md) for the template workflow, validation 
 
 ## Build and test
 
-With Python 3.9+ installed, in a libdragon toolchain shell, run `make` at the repository root. It produces `wrestling-game.z64`. Run `make test` with a host C compiler to check the match rules without launching the emulator. On Windows with MSYS2 UCRT64, use `make test HOST_CC=gcc`.
+With Python 3.9+ installed, in a libdragon toolchain shell, run `make` at the repository root. It produces `wrestling-game.z64`. Run `make test` with a host C compiler to check the match rules without launching the emulator. Run `make flow` to play 250 CPU-vs-CPU matches headlessly and check match length, control changes, reversals and near falls against target ranges. On Windows with MSYS2 UCRT64, use `make test HOST_CC=gcc`.
 
 The arena uses depth-buffered geometry, textured crowds and ring surfaces, articulated wrestlers, and a tracking camera. See the [development roadmap](docs/roadmap.md), [Phase 0 and 1 verification](docs/phase-0-1.md), and [asset provenance](assets/README.md).
 

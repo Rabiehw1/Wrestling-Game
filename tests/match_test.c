@@ -69,11 +69,12 @@ static void grapples_and_wear(void)
                 step(&match, player, (Input){.strike = true, .x = target == GRAPPLE_ARM ? -1 : 0,
                                              .z = target == GRAPPLE_LEG ? 1 : 0});
                 assert(w->move == id && other->wear[move->effect.target] == 0);
+                const int wear = match_scaled_wear(w, move), gain = match_scaled_gain(w, move);
                 wait(&match, move->timing.contact - 1);
                 assert(other->wear[move->effect.target] == 0);
                 assert(wait(&match, 1) & (MATCH_STRIKE | MATCH_SLAM));
-                assert(other->wear[move->effect.target] == move->effect.wear);
-                assert(w->momentum == move->effect.momentum && match.clinch.owner < 0);
+                assert(wear > 0 && other->wear[move->effect.target] == wear);
+                assert(w->momentum == gain && match.clinch.owner < 0);
             }
         }
     }
@@ -159,6 +160,8 @@ static void finish_pin_and_rematch(void)
     for (int model = 0; model < ROSTER_COUNT; ++model) {
         Match match = nearby(model, (model + 1) % ROSTER_COUNT);
         Wrestler *w = &match.wrestler[0], *other = &match.wrestler[1];
+        // Late in a match: worn limbs, so a finisher and a strong throw can lead to a pinfall.
+        other->wear[ARMS] = other->wear[LEGS] = 80;
         const MoveId id = wrestler_styles[model].finisher;
         const Move *move = &moves[id];
         step(&match, 0, (Input){.finish = true});
@@ -169,7 +172,7 @@ static void finish_pin_and_rematch(void)
         wait(&match, move->timing.contact - 1);
         assert(!other->down);
         assert(wait(&match, 1) & MATCH_SLAM);
-        assert(other->down == move->effect.knockdown);
+        assert(other->down == match_knockdown_ticks(other, move) && other->down > 0);
         assert(match.result.objectives[0] & USED_FINISHER);
         wait(&match, move->timing.duration - move->timing.contact);
         assert(match_can_pin(&match, 0));
@@ -214,7 +217,8 @@ static void cpu_finishes(void)
             CpuOpponent cpu;
             cpu_start(&cpu, 91+model);
             match_start(&match, (MatchConfig){.lineup = {(model+1)%ROSTER_COUNT,model}, .rules = &singles_rules});
-            for (int i = 0; i < 3600 && match.result.winner < 0; ++i)
+            // An idle opponent must still be worn down before a pin wins, so allow two minutes.
+            for (int i = 0; i < 7200 && match.result.winner < 0; ++i)
                 step(&match, 1, cpu_input(&cpu, &match, level));
             assert(match.result.winner == 1 && match.result.finish == PINFALL);
         }
@@ -379,8 +383,34 @@ static void opening_exchanges(void)
         assert(!a->playing && match_can_pin(&m,0));
     }
 }
+// Repeats do less, momentum swings both ways, and a fresh wrestler can't be pinned.
+static void match_flow(void)
+{
+    Match m = nearby(VOLT_MODEL, ATLAS_MODEL);
+    Wrestler *a = &m.wrestler[0], *b = &m.wrestler[1];
+    const Move *slam = &moves[BODY_SLAM];
+    const int first = match_scaled_wear(a, slam);
+    a->recent[0] = BODY_SLAM;
+    assert(match_scaled_wear(a, slam) * 2 <= first + 1 && match_scaled_gain(a, slam) < slam->effect.momentum);
+
+    b->momentum = 50;
+    a->recent[0] = NO_MOVE;
+    open_clinch(&m, 0, STRONG_GRAPPLE);
+    step(&m, 0, (Input){.strike = true});
+    wait(&m, moves[a->move].timing.contact);
+    assert(b->momentum < 50 && a->momentum > 0);
+
+    assert(match_condition(b) < 38);
+    wait(&m, moves[a->move].timing.duration);
+    if (match_can_pin(&m, 0)) {
+        step(&m, 0, (Input){.pin = true});
+        assert(wait(&m, m.config.rules->count_ticks + 9) & MATCH_KICKOUT);
+    }
+}
+
 int main(void)
 {
+    match_flow();
     complete_move_sets();
     all_tie_buttons();
     singles_routes();

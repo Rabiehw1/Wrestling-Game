@@ -6,7 +6,10 @@ typedef struct {
     uint32_t random;
     unsigned think_at;
     int grapple_ticks;
+    int taunted;
 } CpuOpponent;
 
 void cpu_start(CpuOpponent *cpu, unsigned seed);
 Input cpu_input(CpuOpponent *cpu, const Match *match, CpuLevel level);
+// Plays the wrestler in the given slot; cpu_input plays slot 1.
+Input cpu_input_for(CpuOpponent *cpu, const Match *match, CpuLevel level, int slot);

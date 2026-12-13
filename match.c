@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stddef.h>
 
+enum { PIN_CONDITION = 38, FINISH_CONDITION = 26 };
 enum { CLINCH_TICKS = 66, MISS_COUNTER_TICKS = 16, PIN_SETTLE_TICKS = 10 };
 static const float body_spacing = .72f;
 static const float pin_reach = 1.24f;
@@ -84,6 +85,49 @@ int match_damage(const Wrestler *w)
     return total;
 }
 
+// 0 for a fresh wrestler, 100 when every body part is spent.
+int match_condition(const Wrestler *w)
+{
+    return match_damage(w) * 100 / (BODY_PARTS * WEAR_LIMIT);
+}
+
+static int repeats(const Wrestler *w, MoveId id)
+{
+    int count = 0;
+    for (int i = 0; i < RECENT_MOVES; ++i) count += w->recent[i] == id;
+    return count;
+}
+
+// A move repeated in quick succession does less; variety keeps the match moving.
+int match_scaled_wear(const Wrestler *attacker, const Move *move)
+{
+    const int wear = move->effect.wear * WEAR_PERCENT / 100;
+    const int id = (int)(move - moves);
+    return move->effect.wear ? clamp_int(wear >> repeats(attacker, (MoveId)id), 1, WEAR_LIMIT) : 0;
+}
+
+int match_scaled_gain(const Wrestler *attacker, const Move *move)
+{
+    return move->effect.momentum >> repeats(attacker, (MoveId)(move - moves));
+}
+
+// Fresh wrestlers bounce up; a beaten one stays down much longer. Either way the attacker
+// gets a short window after their own recovery to follow up.
+int match_knockdown_ticks(const Wrestler *victim, const Move *move)
+{
+    const int base = move->effect.knockdown;
+    if (!base) return 0;
+    const int scaled = base * (55 + match_condition(victim) * 3 / 2) / 100 + (move->cost ? base / 3 : 0);
+    const int follow_up = move->timing.duration - move->timing.contact + 25;
+    return scaled > follow_up ? scaled : follow_up;
+}
+
+static void remember(Wrestler *w, MoveId id)
+{
+    for (int i = RECENT_MOVES - 1; i > 0; --i) w->recent[i] = w->recent[i-1];
+    w->recent[0] = id;
+}
+
 bool match_can_pin(const Match *match, int player)
 {
     const Wrestler *w = &match->wrestler[player], *other = &match->wrestler[1-player];
@@ -109,14 +153,18 @@ static unsigned update_pin(Match *match, const Input input[FIGHTERS])
     Wrestler *w = &match->wrestler[defender];
     const KickoutWindow window = match_kickout_window(match);
     const bool in_window = phase >= window.first && phase <= window.last;
-    const bool fresh = !w->finisher_down && match_damage(w)<55;
+    // Nobody stays down for three early in a match; a finisher only wins once the body has been worn down.
+    const bool fresh = match_condition(w) < (w->finisher_down ? FINISH_CONDITION : PIN_CONDITION);
     // An early press must not consume the count before the timing bar reaches gold.
     if ((fresh && pin->ticks==rules->count_ticks+8) ||
         (input[defender].strike && in_window && !pin->attempted)) {
         w->down = 19;
         w->down_duration = 38;
-        w->momentum = clamp_int(w->momentum + 12, 0, MOMENTUM_LIMIT);
-        set_cue(w, KICKED_OUT);
+        // A late kickout fires the wrestler up: the comeback that keeps a match alive.
+        const bool late = w->finisher_down || match_condition(w) >= 45;
+        w->momentum = clamp_int(w->momentum + (late ? 30 : 12), 0, MOMENTUM_LIMIT);
+        if (late) w->fired_up = 240;
+        set_cue(w, late ? FIRED_UP : KICKED_OUT);
         match->wrestler[pin->cover].stagger = 19;
         *pin = (Pin){.cover = -1};
         return MATCH_KICKOUT;
@@ -136,7 +184,7 @@ static void begin_pin(Match *match, int player)
     const Wrestler *other = &match->wrestler[1-player];
     const int head_and_body = other->wear[HEAD] + other->wear[TORSO];
     const int limbs = other->wear[ARMS] + other->wear[LEGS];
-    const int pressure = head_and_body / 10 + limbs / 20 + (other->finisher_down ? 12 : 0);
+    const int pressure = head_and_body / 7 + limbs / 14 + (other->finisher_down ? 12 : 0);
     match->pin = (Pin){
         .cover = player,
         .width = clamp_int(29 - pressure + other->momentum / 25, KICKOUT_MIN_TICKS, 32),
@@ -186,6 +234,7 @@ static void advance_wrestler(Wrestler *w, const Input *input, bool tied)
     if (w->down && !--w->down) { w->ground=SUPINE; w->landed=false; }
     if (w->recoil) --w->recoil;
     if (w->cue_left) --w->cue_left;
+    if (w->fired_up) --w->fired_up;
     w->walk *= .78f;
 }
 
@@ -277,13 +326,24 @@ static bool can_attempt_counter(const Wrestler *w)
     return standing(w) && w->state!=HANGING && w->state!=CAUGHT && w->move == NO_MOVE && !w->charge;
 }
 
+// The reversal window opens later for a beaten or out-of-rhythm defender, and earlier for one who is fired up.
+int match_counter_start(const Match *match, int defender)
+{
+    const Wrestler *w = &match->wrestler[defender], *other = &match->wrestler[1-defender];
+    const MoveTiming *timing = &moves[other->move].timing;
+    int shift = (other->momentum - w->momentum) / 25 + match_condition(w) / 18;
+    if (w->fired_up) shift -= 3;
+    const int latest = timing->contact - 2 - timing->reverse_from;
+    return timing->reverse_from + clamp_int(shift, -timing->reverse_from + 1, latest > 0 ? latest : 0);
+}
+
 bool match_counter_open(const Match *match, int defender)
 {
     const int attacker = 1 - defender;
     const Wrestler *other = &match->wrestler[attacker];
     const Move *move = &moves[other->move];
     return can_attempt_counter(&match->wrestler[defender]) && move->timing.contact > 0 &&
-           other->age >= move->timing.reverse_from && other->age <= move->timing.contact &&
+           other->age >= match_counter_start(match, defender) && other->age <= move->timing.contact &&
            match_attack_reaches(match, attacker);
 }
 
@@ -301,6 +361,8 @@ static unsigned try_counter(Match *match, int defender)
     }
     match->clinch.owner = -1;
     if (moves[other->move].position==DIVE_MOVE) zone(match,other,other->land_zone);
+    // A reversal swings the match: the attacker loses the rhythm they had built.
+    other->momentum = clamp_int(other->momentum - 12, 0, MOMENTUM_LIMIT);
     set_move(other, NO_MOVE);
     other->stagger = 29;
     other->recoil = 29;
@@ -492,8 +554,12 @@ static unsigned apply_hit(Match *match, int player, const Move *move)
     const GroundPose previous=other->ground;
     const MoveEffect effect = move->effect;
     const bool finisher = move->cost > 0;
-    other->wear[effect.target] = clamp_int(other->wear[effect.target] + effect.wear, 0, WEAR_LIMIT);
-    w->momentum = clamp_int(w->momentum + effect.momentum, 0, MOMENTUM_LIMIT);
+    const int wear = match_scaled_wear(w, move), gain = match_scaled_gain(w, move);
+    remember(w, (MoveId)(move - moves));
+    other->wear[effect.target] = clamp_int(other->wear[effect.target] + wear, 0, WEAR_LIMIT);
+    w->momentum = clamp_int(w->momentum + gain + (w->fired_up ? 4 : 0), 0, MOMENTUM_LIMIT);
+    // Taking a move costs the receiver some of their momentum, so control can change hands.
+    other->momentum = clamp_int(other->momentum - (wear + gain) / 3 - (finisher ? 15 : 0), 0, MOMENTUM_LIMIT);
     if (finisher) match->result.objectives[player] |= USED_FINISHER;
     if ((effect.target == ARMS || effect.target == LEGS) && other->wear[effect.target] >= 35)
         match->result.objectives[player] |= WORE_DOWN_LIMB;
@@ -502,14 +568,26 @@ static unsigned apply_hit(Match *match, int player, const Move *move)
     other->queued = ACTION_NONE;
     if (!grounded) face(other, w);
     other->stagger = down ? 0 : effect.stagger + other->wear[HEAD]/25;
+    if (other->fired_up) other->stagger /= 2;
     other->recoil = down ? 0 : other->stagger + 12;
-    other->down = other->down_duration = down ? (effect.knockdown ? effect.knockdown : 58) : 0;
+    other->down = other->down_duration = down ? (effect.knockdown ? match_knockdown_ticks(other, move) : 58) : 0;
     if (grounded && down) other->down_duration+=18;
     other->finisher_down = down && finisher;
     match->clinch.owner = -1;
     after_hit(match,player,move,previous);
     if (w->playing) land_pair(match,w,other);
     return down || finisher ? MATCH_SLAM : MATCH_STRIKE;
+}
+
+// A defender who fights the tie-up (pressing A as it lands) contests it on momentum and condition.
+static int struggle(Match *match, int attacker, GrappleTier tier)
+{
+    const Wrestler *a = &match->wrestler[attacker], *b = &match->wrestler[1-attacker];
+    const bool fighting = b->queued == ACTION_GRAPPLE || b->charge;
+    if (!fighting || !standing(b) || b->move != NO_MOVE) return attacker;
+    const int power_a = a->momentum - match_condition(a) + (tier == STRONG_GRAPPLE ? 15 : 0) + (a->fired_up ? 25 : 0);
+    const int power_b = b->momentum - match_condition(b) + (b->fired_up ? 25 : 0);
+    return power_b > power_a ? 1 - attacker : attacker;
 }
 
 static unsigned resolve_contact(Match *match)
@@ -537,8 +615,11 @@ static unsigned resolve_contact(Match *match)
     unsigned events = MATCH_NO_EVENT;
     for (int i = 0; i < FIGHTERS; ++i) {
         if (!contact[i]) continue;
-        if (contact[i]->position == GRAPPLE_ENTRY)
-            establish_clinch(match, i, contact[i]->tier);
+        if (contact[i]->position == GRAPPLE_ENTRY) {
+            const int winner = struggle(match, i, contact[i]->tier);
+            establish_clinch(match, winner, contact[i]->tier);
+            if (winner != i) set_cue(&match->wrestler[winner], WON_STRUGGLE);
+        }
         else
             events |= apply_hit(match, i, contact[i]);
     }
