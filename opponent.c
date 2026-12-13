@@ -41,7 +41,7 @@ Input cpu_input(CpuOpponent *cpu, const Match *match, CpuLevel level)
         const int chance = settings->escape_chance + (match->pin.width-KICKOUT_MIN_TICKS)*2 -
                            (self->finisher_down ? 18 : 0);
         if (at == (window.first + window.last)/2 && roll(cpu, 100) < chance)
-            return (Input){.grapple = true};
+            return (Input){.strike = true};
         return (Input){0};
     }
     if (cpu->grapple_ticks) {

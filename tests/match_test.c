@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static Match nearby(FighterModel first, FighterModel second)
 {
@@ -60,7 +61,10 @@ static void grapples_and_wear(void)
                 const GrappleTarget target = targets[i];
                 open_clinch(&match, player, tier);
                 const Wrestler *w = &match.wrestler[player], *other = &match.wrestler[1-player];
-                const MoveId id = wrestler_styles[match.config.lineup[player]].grapples->by_tier[tier][target];
+                static const MoveId expected[GRAPPLE_TIERS][GRAPPLE_TARGETS] = {
+                    {SNAPDOWN, ARM_WRENCH, LEG_SWEEP}, {BODY_SLAM, SHOULDER_THROW, LEG_DROP}
+                };
+                const MoveId id = expected[tier][target];
                 const Move *move = &moves[id];
                 step(&match, player, (Input){.strike = true, .x = target == GRAPPLE_ARM ? -1 : 0,
                                              .z = target == GRAPPLE_LEG ? 1 : 0});
@@ -138,7 +142,7 @@ static void pressure_and_counters(void)
     wait(&match, moves[VOLT_JAB].timing.contact);
     assert(match.wrestler[0].wear[HEAD] && match.wrestler[1].wear[HEAD]);
 
-    // A short A edge in recovery must play once when the authored jab becomes available.
+    // A short B edge in recovery must play once when the authored jab becomes available.
     match_start(&match, (MatchConfig){.lineup = {RELAMPAGO_MODEL, VOLT_MODEL}, .rules = &singles_rules});
     step(&match, 0, (Input){.strike = true});
     wait(&match, moves[FLASH_JAB].timing.duration - 6);
@@ -174,13 +178,13 @@ static void finish_pin_and_rematch(void)
         const KickoutWindow window = match_kickout_window(&match);
         const int count = match.config.rules->count_ticks;
         assert(match.pin.width < 25);
-        step(&match, 1, (Input){.grapple = true});
+        step(&match, 1, (Input){.strike = true});
         assert(match.pin.attempted && match.pin.cover == 0);
         wait(&match, window.first - 1);
-        step(&match, 1, (Input){.grapple = true});
+        step(&match, 1, (Input){.strike = true});
         assert(match.pin.cover == 0);
         wait(&match, count - match.pin.ticks + window.first);
-        assert(step(&match, 1, (Input){.grapple = true}) == MATCH_KICKOUT);
+        assert(step(&match, 1, (Input){.strike = true}) == MATCH_KICKOUT);
         assert(match.pin.cover < 0 && match.result.winner < 0);
         assert(!match_can_pin(&match, 0));
 
@@ -215,8 +219,130 @@ static void cpu_finishes(void)
     }
 }
 
+static void complete_move_sets(void)
+{
+    int proposed = 0;
+    for (int i = 1; i <= REQUIRED_SLOTS; ++i) {
+        const MoveBinding *b = move_binding(i);
+        assert(b && move_slot(b->context, b->command) == i);
+        proposed += b->proposed;
+        for (int set = 0; set < SET_COUNT; ++set) {
+            const MoveAssignment *p = move_assignment(set, i);
+            assert(p && p->action[0] && p->move > NO_MOVE && p->move < MOVE_COUNT);
+            const Move *move = &moves[p->move];
+            assert(move->name && move->timing.duration > move->timing.contact);
+        }
+        for (int model = 0; model < ROSTER_COUNT; ++model)
+            assert(wrestler_move(model,b->context,b->command) ==
+                   move_assignment(wrestler_styles[model].set,i)->move);
+    }
+    assert(proposed == 79 && REQUIRED_SLOTS == 139);
+    assert(!move_binding(0) && !move_binding(140) && !move_assignment(SET_COUNT,1));
+    assert(!wrestler_move(REFEREE_MODEL,CTX_FRONT_QUICK,CMD_A));
+    assert(!move_slot(CTX_REAR_QUICK,CMD_SPECIAL));
+    assert(!strcmp(move_assignment(SET_blaze,17)->action,"HighArc"));
+    assert(!strcmp(move_assignment(SET_thunder,17)->action,"ThunderFall"));
+    assert(moves[wrestler_move(VOLT_MODEL,CTX_TEAM_FRONT,CMD_A)].position == CATALOG_MOVE);
+}
+
+static void all_tie_buttons(void)
+{
+    for (int model = 0; model < ROSTER_COUNT; ++model) {
+        for (int i = 1; i <= 26; ++i) {
+            const MoveBinding *slot = move_binding(i);
+            const bool rear = i >= 18;
+            const bool strong = rear ? i >= 22 : i >= 9;
+            Match m = nearby(model, (model+1)%ROSTER_COUNT);
+            if (rear) m.wrestler[1].angle = 0;
+            open_clinch(&m,0,strong ? STRONG_GRAPPLE : QUICK_GRAPPLE);
+            assert(m.clinch.rear == rear);
+            Input input = {0};
+            switch (slot->command) {
+            case CMD_A: input.grapple = true; break;
+            case CMD_B: input.strike = true; break;
+            case CMD_DIR_A: case CMD_SIDE_A: input.grapple = true; input.x = 1; break;
+            case CMD_DIR_B: case CMD_SIDE_B: input.strike = true; input.x = -1; break;
+            case CMD_UP_A: input.grapple = true; input.z = -1; break;
+            case CMD_UP_B: input.strike = true; input.z = -1; break;
+            case CMD_DOWN_A: input.grapple = true; input.z = 1; break;
+            case CMD_DOWN_B: input.strike = true; input.z = 1; break;
+            case CMD_SPECIAL:
+                input.finish = true;
+                step(&m,0,input);
+                assert(!m.wrestler[0].move);
+                m.wrestler[0].momentum = MOMENTUM_LIMIT;
+                break;
+            default: assert(0);
+            }
+            step(&m,0,input);
+            MoveId id = wrestler_move(model,slot->context,slot->command);
+            if (m.wrestler[0].move!=id) fprintf(stderr,"slot %d got %d expected %d\n",i,m.wrestler[0].move,id);
+            assert(m.wrestler[0].move == id && id != NO_MOVE);
+            assert(wait(&m,moves[id].timing.contact) & (MATCH_SLAM | MATCH_STRIKE));
+            assert(m.clinch.owner < 0);
+        }
+    }
+}
+
+static void attack_commands(void)
+{
+    Match m = nearby(VOLT_MODEL,ATLAS_MODEL);
+    step(&m,0,(Input){.strike=true,.strike_held=true});
+    assert(!m.wrestler[0].move);
+    step(&m,0,(Input){.strike_released=true});
+    assert(m.wrestler[0].move == VOLT_JAB);
+    m = nearby(VOLT_MODEL,ATLAS_MODEL);
+    for (int i=0; i<STRONG_STRIKE_HOLD; ++i)
+        step(&m,0,(Input){.strike=i==0,.strike_held=true,.x=1});
+    assert(m.wrestler[0].move == wrestler_move(VOLT_MODEL,CTX_STANDING,CMD_DIR_HOLD_B));
+    m = nearby(VOLT_MODEL,ATLAS_MODEL);
+    step(&m,0,(Input){.run=true,.grapple=true,.strike=true});
+    assert(m.wrestler[0].move == wrestler_move(VOLT_MODEL,CTX_RUN,CMD_AB));
+    m = nearby(VOLT_MODEL,ATLAS_MODEL);
+    m.wrestler[1].down = 95;
+    step(&m,0,(Input){.strike=true});
+    MoveId id = wrestler_move(VOLT_MODEL,CTX_SUPINE,CMD_B);
+    assert(m.wrestler[0].move == id);
+    assert(wait(&m,moves[id].timing.contact) & MATCH_SLAM);
+    m = nearby(VOLT_MODEL,ATLAS_MODEL);
+    m.wrestler[1].down = 2;
+    step(&m,0,(Input){.strike=true});
+    assert(!(wait(&m,moves[id].timing.contact) & MATCH_SLAM));
+}
+
+static void singles_routes(void)
+{
+    // Slot numbers here are the controller contract, independent of the generated tables.
+    for (int model = 0; model < ROSTER_COUNT; ++model) {
+        for (int i = 29; i <= 64; ++i) {
+            if (i > 35 && i < 43) continue;
+            if (i > 49 && i != 54 && i != 58 && i != 60 && i != 62 && i != 64) continue;
+            Match m = nearby(model, (model+1)%ROSTER_COUNT);
+            if (i == 31 || i == 32) m.wrestler[1].x = .80f;
+            if (i == 48 || i == 54 || i == 58) m.wrestler[1].angle = 0;
+            if (i >= 49) m.wrestler[1].down = m.wrestler[1].down_duration = 140;
+            const bool a = i == 35 || i == 44 || i == 46 || i == 47 || i == 48 || i == 54 || i == 60;
+            const bool special = i == 58 || i == 62;
+            const bool hold = i == 33 || i == 34;
+            const bool dir = i == 30 || i == 32 || i == 34 || i == 45 || i == 46;
+            m.wrestler[0].momentum = 100;
+            step(&m,0,(Input){.x=dir,.grapple=a,.finish=special,.run=i>=43 && i<=49,
+                 .strike=i<=46 || i==49 || i==64,.strike_held=hold});
+            for (int t=1; hold && t<STRONG_STRIKE_HOLD; ++t)
+                step(&m,0,(Input){.strike_held=true,.x=dir});
+            MoveId id = move_assignment(wrestler_styles[model].set,i)->move;
+            assert(id && m.wrestler[0].move == id);
+            assert(wait(&m,moves[id].timing.contact) & (MATCH_STRIKE | MATCH_SLAM));
+        }
+    }
+}
+
 int main(void)
 {
+    complete_move_sets();
+    all_tie_buttons();
+    singles_routes();
+    attack_commands();
     grapples_and_wear();
     pressure_and_counters();
     finish_pin_and_rematch();

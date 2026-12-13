@@ -2,15 +2,27 @@ N64_INST ?= /opt/libdragon
 BUILD_DIR := build
 N64_ROM_ELFCOMPRESS ?= 0
 N64_MKDFS_ROOT = $(BUILD_DIR)/arena-assets
-ifneq ($(MAKECMDGOALS),test)
+ifeq ($(filter test validate-moves,$(MAKECMDGOALS)),)
 include $(N64_INST)/include/n64.mk
 endif
+
+PYTHON ?= python3
+MOVE_TABLES := $(BUILD_DIR)/move_types.h $(BUILD_DIR)/move_ids.inc $(BUILD_DIR)/move_sets.inc $(BUILD_DIR)/move_defs.inc
+
+# Validate even on incremental builds (including deleted profiles).
+.PHONY: validate-moves
+validate-moves:
+	$(PYTHON) tools/movesets.py $(BUILD_DIR)
+
+$(MOVE_TABLES): validate-moves
+	@test -f "$@"
 
 SOURCES := main.c match.c moves.c opponent.c scene.c arena.c fighter.c fighter_mesh.c sound.c
 ARTWORK := $(filter-out assets/face-volt.png assets/face-atlas.png,$(wildcard assets/*.png))
 SPRITES := $(patsubst assets/%.png,$(N64_MKDFS_ROOT)/%.sprite,$(ARTWORK))
 SAMPLES := $(patsubst assets/%.pcm,$(N64_MKDFS_ROOT)/%.pcm,$(wildcard assets/*.pcm))
 
+$(SOURCES:%.c=$(BUILD_DIR)/%.o): $(MOVE_TABLES)
 all: wrestling-game.z64
 $(BUILD_DIR)/wrestling-game.elf: $(SOURCES:%.c=$(BUILD_DIR)/%.o)
 $(BUILD_DIR)/wrestling-game.dfs: $(SPRITES) $(SAMPLES)
@@ -30,9 +42,10 @@ HOST_CC ?= cc
 HOST_TEST := $(BUILD_DIR)/match-test$(if $(filter Windows_NT,$(OS)),.exe)
 
 test: $(HOST_TEST)
+	$(PYTHON) -B tests/movesets_test.py
 	./$(HOST_TEST)
 
-$(HOST_TEST): tests/match_test.c match.c moves.c opponent.c match.h opponent.h
+$(HOST_TEST): $(MOVE_TABLES) tests/match_test.c match.c moves.c opponent.c match.h opponent.h
 	@mkdir -p $(dir $@)
 	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/match_test.c match.c moves.c opponent.c -lm -o "$@"
 

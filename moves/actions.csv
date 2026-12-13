@@ -1,0 +1,117 @@
+action,contexts,roles,frames,events,states,target,pose
+Advance,STANDING,Advance,25,"foot 0, 12",Advance > Advance,TORSO,SNAP
+AnkleRideIn,LEGS_SUPINE,AnkleRideIn_A AnkleRideIn_B,17,lock 15,Back > AnkleRide,LEGS,SWEEP
+ApronClub,APRON_IN_STANDING,ApronClub_A ApronClub_B,38,"launch 7, contact 20, land 30",Platform > Ready + Back,HEAD,ELBOW
+ApronDiveHit,APRON_IN_DOWN APRON_OUT,ApronDiveHit_A ApronDiveHit_B,37,contact 28,Platform > FaceDown / receiver reacts,TORSO,SNAP
+ApronKick,APRON_IN APRON_OUT,ApronKick,29,contact 14,Ready > Ready,TORSO,SWEEP
+ApronLift,FROM_APRON TO_APRON,ApronLift_A ApronLift_B,56,"lift 16, release 32, land 43",Front tie > Back + Back,TORSO,SLAM
+ApronReturn,DEFEND_FROM_APRON FROM_APRON,ApronReturn_A ApronReturn_B,31,"release 12, land 23",Front tie > Ready + Back,TORSO,SLAM
+ApronShove,FROM_APRON TO_APRON,ApronShove_A ApronShove_B,31,"release 12, land 23",Front tie > Ready + Back,TORSO,SLAM
+ApronSky,APRON_IN_STANDING APRON_OUT,ApronSky_A ApronSky_B,38,"launch 7, contact 20, land 30",Platform > FaceDown + Back,TORSO,SLAM
+ApronSpill,DEFEND_TO_APRON,ApronSpill_A ApronSpill_B,30,"send 13, land 22",Rear tie > Ready + FaceDown,TORSO,SLAM
+ArmDrag,FRONT_QUICK,ArmDrag_A ArmDrag_B,33,"catch 6, land 24",Front tie > Ready + Back,ARMS,ARM
+ArmRideIn,HEAD_SUPINE,ArmRideIn_A ArmRideIn_B,17,lock 15,Back > ArmRide,ARMS,ARM
+BackDrop,REAR_STRONG,BackDrop_A BackDrop_B,39,"catch 7, land 29",Rear tie > Seated + Back,TORSO,SLAM
+BackStretchIn,HEAD_PRONE,BackStretchIn_A BackStretchIn_B,17,lock 15,FaceDown > BackStretch,TORSO,SNAP
+Beckon,STANDING,Beckon,51,pose 20,Ready > Ready,TORSO,SNAP
+BlazeFlightHit,TOP_DOWN,BlazeFlightHit_A BlazeFlightHit_B,37,contact 28,Platform > FaceDown / receiver reacts,TORSO,SNAP
+BodyBlow,FRONT_QUICK FRONT_STRONG,BodyBlow_A BodyBlow_B,25,contact 11,Front tie > Ready + Dazed,TORSO,SNAP
+BridgeThrow,REAR_STRONG,BridgeThrow_A BridgeThrow_B,39,"catch 7, land 29",Rear tie > Seated + Back,TORSO,SLAM
+CatchSlam,REBOUND_QUICK RUN_FRONT,CatchSlam_A CatchSlam_B,47,"lift 16, land 32",Run > Ready + Back,TORSO,SLAM
+Challenge,CORNER STANDING,Challenge,51,pose 20,Ready > Ready,TORSO,SNAP
+CollarSnap,FRONT_QUICK,CollarSnap_A CollarSnap_B,25,contact 11,Front tie > Ready + Dazed,TORSO,SNAP
+CornerBackDrop,CORNER_REAR_STRONG,CornerBackDrop_A CornerBackDrop_B,39,"catch 7, land 29",Rear tie > Seated + Back,TORSO,SLAM
+CornerBackHit,CORNER_REAR_QUICK,CornerBackHit_A CornerBackHit_B,21,"catch 7, escape 11",Rear tie > Dazed + Ready,TORSO,SNAP
+CornerBootCounter,DEFEND_CORNER_FRONT DEFEND_CORNER_WHIP,CornerBootCounter_A CornerBootCounter_B,31,"release 12, land 23",Ready > Ready + Back,TORSO,SWEEP
+CornerClub,CORNER CORNER_FRONT_QUICK,CornerClub_A CornerClub_B,25,contact 11,Front tie > Ready + Dazed,HEAD,ELBOW
+CornerInvert,CORNER_FRONT_STRONG,CornerInvert_A CornerInvert_B,27,hook 24,Corner > Inverted,TORSO,SNAP
+CornerKnee,CORNER,CornerKnee,25,contact 12,Ready > Ready,TORSO,SWEEP
+CornerLift,CORNER_FRONT_STRONG,CornerLift_A CornerLift_B,61,"lift 16, release 37, land 48",Front tie > Back + Back,TORSO,SLAM
+CornerRearFlip,CORNER_REAR_STRONG,CornerRearFlip_A CornerRearFlip_B,39,"catch 7, land 29",Rear tie > Seated + Back,TORSO,SLAM
+CornerRush,CORNER,CornerRush,25,contact 12,Ready > Ready,TORSO,SNAP
+CornerShoulder,CORNER_FRONT_QUICK,CornerShoulder_A CornerShoulder_B,25,contact 11,Front tie > Ready + Dazed,TORSO,SNAP
+CoverCounter,TEAM_DEFEND,CoverCounter_A CoverCounter_B,25,"reverse 12, cover 24",Pin > Swapped pin,TORSO,SNAP
+Cradle,FRONT_STRONG,Cradle_A Cradle_B,40,"roll 11, cover 25",Front tie > Cradle,TORSO,SNAP
+CrossRush,TEAM_OUTSIDE,CrossRush_A CrossRush_B CrossRush_C,42,"catch 9, release 21, land 30",Team > Two ready + Back,TORSO,SLAM
+CrouchTaunt,DUCK,CrouchTaunt,51,pose 20,Ready > Ready,TORSO,SNAP
+DashBootHit,REBOUND RUN,DashBootHit_A DashBootHit_B,25,contact 12,Ready > Ready / receiver reacts,TORSO,SWEEP
+DashKneeHit,RUN,DashKneeHit_A DashKneeHit_B,25,contact 12,Ready > Ready / receiver reacts,TORSO,SWEEP
+DashLariatHit,CORNER RUN STANDING,DashLariatHit_A DashLariatHit_B,25,contact 12,Ready > Ready / receiver reacts,HEAD,ELBOW
+DashPose,ROPES_OUT,DashPose,22,pose 14,Sprint > Sprint,TORSO,SNAP
+DashShoulderHit,REBOUND RUN,DashShoulderHit_A DashShoulderHit_B,21,contact 10,Ready > Ready / receiver reacts,TORSO,SNAP
+DoubleClub,STANDING,DoubleClub,33,contact 16,Ready > Ready,HEAD,ELBOW
+DrivingSlam,FRONT_STRONG,DrivingSlam_A DrivingSlam_B,43,"lift 16, land 28",Front tie > Ready + Back,TORSO,SLAM
+DropCounter,CAUGHT_KICK,DropCounter_A DropCounter_B,49,"lift 16, land 34",Front tie > Ready + Back,TORSO,SLAM
+DropkickHit,ROPES_OUT RUN STANDING,DropkickHit_A DropkickHit_B,26,contact 15,Ready > Back / receiver reacts,TORSO,SWEEP
+DuckPunch,DUCK,DuckPunch,21,contact 10,Ready > Ready,HEAD,JAB
+ElbowDropHit,HEAD_SUPINE,ElbowDropHit_A ElbowDropHit_B,26,contact 20,Ready > Back / receiver reacts,HEAD,ELBOW
+ElbowReturn,DEFEND_PUNCH,ElbowReturn_A ElbowReturn_B,25,"block 12, return 17",Ready > Dazed + Ready,HEAD,ELBOW
+EvadeRoll,RUN,EvadeRoll,31,evade 5-22,Ready > Ready,TORSO,SNAP
+FacePlant,REAR_QUICK,FacePlant_A FacePlant_B,32,"catch 7, land 21",Rear tie > Kneeling + FaceDown,TORSO,SLAM
+FlyingElbowHit,TOP_DOWN,FlyingElbowHit_A FlyingElbowHit_B,37,contact 28,Platform > Back / receiver reacts,HEAD,ELBOW
+Forearm,STANDING_CLOSE,Forearm,25,contact 12,Ready > Ready,HEAD,ELBOW
+HeelStampHit,PRONE,HeelStampHit_A HeelStampHit_B,33,contact 16,Ready > Ready / receiver reacts,LEGS,SWEEP
+HighArc,FRONT_STRONG,HighArc_A HighArc_B,74,"lift 16, release 50, land 61",Front tie > Back + Back,TORSO,SLAM
+HighAssist,TEAM_ATTACK,HighAssist_A HighAssist_B HighAssist_C,42,"catch 9, release 21, land 30",Team > Two ready + Back,TORSO,SLAM
+HipToss,FRONT_QUICK FRONT_STRONG,HipToss_A HipToss_B,43,"catch 6, land 34",Front tie > Ready + Back,TORSO,SLAM
+HookHit,STANDING_CLOSE,HookHit_A HookHit_B,25,contact 12,Ready > Ready / receiver reacts,HEAD,JAB
+InvertedCornerKneeHit,INVERTED,InvertedCornerKneeHit_A InvertedCornerKneeHit_B,25,contact 12,Ready > Ready / receiver reacts,TORSO,SWEEP
+InvertedCornerRushHit,INVERTED,InvertedCornerRushHit_A InvertedCornerRushHit_B,25,contact 12,Ready > Ready / receiver reacts,TORSO,SNAP
+InvertedLowKickHit,INVERTED,InvertedLowKickHit_A InvertedLowKickHit_B,21,contact 12,Ready > Ready / receiver reacts,LEGS,SWEEP
+KickCatch,CAUGHT_KICK,KickCatch_A KickCatch_B,31,"release 12, land 23",Ready > Ready + Back,TORSO,SWEEP
+KickDeflect,CAUGHT_KICK,KickDeflect_A KickDeflect_B,29,"block 16, return 21",Ready > Dazed + Ready,TORSO,SWEEP
+KneeFold,FRONT_QUICK,KneeFold_A KneeFold_B,20,kneel 15,Front tie > Ready + Kneeling,LEGS,SWEEP
+KneeLift,STANDING_FAR,KneeLift,21,contact 10,Ready > Ready,TORSO,SWEEP
+LegDropHit,SUPINE,LegDropHit_A LegDropHit_B,26,contact 20,Ready > Seated / receiver reacts,TORSO,SNAP
+LegFoldIn,LEGS_PRONE,LegFoldIn_A LegFoldIn_B,17,lock 15,FaceDown > LegFold,LEGS,SWEEP
+LowKickHit,STANDING_FAR,LowKickHit_A LowKickHit_B,21,contact 10,Ready > Ready / receiver reacts,LEGS,SWEEP
+OutsideClubHit,TOP_STANDING_OUTSIDE,OutsideClubHit_A OutsideClubHit_B,37,contact 23,Platform > Ready / receiver reacts,HEAD,ELBOW
+OutsideSplashHit,TOP_DOWN_OUTSIDE,OutsideSplashHit_A OutsideSplashHit_B,37,contact 28,Platform > FaceDown / receiver reacts,TORSO,SNAP
+Overhand,STANDING,Overhand,33,contact 16,Ready > Ready,HEAD,JAB
+PalmStrikeHit,STANDING_CLOSE,PalmStrikeHit_A PalmStrikeHit_B,17,contact 8,Ready > Ready / receiver reacts,HEAD,JAB
+PerchTaunt,TOP,PerchTaunt,28,pose 9,Perched > Perched,TORSO,SNAP
+PowerUp,STANDING,PowerUp,51,pose 20,Ready > Ready,TORSO,SNAP
+PunchReturn,DEFEND_PUNCH,PunchReturn_A PunchReturn_B,21,"block 8, return 13",Ready > Dazed + Ready,HEAD,JAB
+Rally,WIN,Rally,51,pose 20,Ready > Ready,TORSO,SNAP
+RearBreak,DEFEND_REAR_QUICK,RearBreak_A RearBreak_B,21,"catch 7, escape 11",Rear tie > Dazed + Ready,TORSO,SNAP
+RearElbow,DEFEND_CORNER_REAR DEFEND_REAR_STRONG,RearElbow_A RearElbow_B,21,"catch 7, escape 11",Rear tie > Dazed + Ready,HEAD,ELBOW
+RearPull,CORNER_REAR_QUICK REAR_QUICK,RearPull_A RearPull_B,39,"catch 7, land 29",Rear tie > Seated + Back,TORSO,SLAM
+RearRush,RUN_REAR,RearRush_A RearRush_B,32,"catch 7, land 21",Run > Kneeling + FaceDown,TORSO,SLAM
+ReboundCatch,REBOUND_QUICK,ReboundCatch_A ReboundCatch_B,40,"catch 9, release 21, land 32",Sprint > Ready + Back,TORSO,SLAM
+ReboundDrive,REBOUND_STRONG,ReboundDrive_A ReboundDrive_B,52,"catch 9, lift 25, land 37",Sprint > Ready + Back,TORSO,SLAM
+ReboundSky,REBOUND_STRONG,ReboundSky_A ReboundSky_B,54,"catch 9, lift 25, land 39",Sprint > Ready + Back,TORSO,SLAM
+ReboundTurn,REBOUND_STRONG,ReboundTurn_A ReboundTurn_B,52,"catch 9, catch 15, land 43",Sprint > Ready + Back,TORSO,SLAM
+RopeLaunch,REBOUND_SELF,RopeLaunch_A RopeLaunch_B,38,"launch 7, contact 20, land 30",Platform > FaceDown + Back,TORSO,SLAM
+RoundKickHit,STANDING,RoundKickHit_A RoundKickHit_B,33,contact 16,Ready > Ready / receiver reacts,TORSO,SWEEP
+RunningSlide,ROPES_OUT,RunningSlide,26,contact 15,Ready > Back,TORSO,SNAP
+RunningToss,RUN_FRONT,RunningToss_A RunningToss_B,35,"catch 6, land 26",Run > Ready + Back,TORSO,SLAM
+RushDrop,RUN_SUPINE,RushDrop_A RushDrop_B,30,contact 17,Sprint > Seated + Back,TORSO,SNAP
+RushSeated,RUN_SEATED_FRONT,RushSeated_A RushSeated_B,30,contact 17,Sprint > Ready + Seated,TORSO,SNAP
+RushSpine,RUN_SEATED_BACK,RushSpine_A RushSpine_B,30,contact 17,Sprint > Ready + Seated,TORSO,SNAP
+RushStomp,RUN_PRONE,RushStomp_A RushStomp_B,30,contact 17,Sprint > Ready + FaceDown,LEGS,SWEEP
+Salute,APRON STANDING,Salute,51,pose 20,Ready > Ready,TORSO,SNAP
+ScoopDrop,FRONT_QUICK FRONT_STRONG,ScoopDrop_A ScoopDrop_B,41,"lift 16, land 26",Front tie > Ready + Back,TORSO,SLAM
+SeatClutchIn,HEAD_SEATED_BACK HEAD_SEATED_FRONT,SeatClutchIn_A SeatClutchIn_B,17,lock 15,Seated > SeatClutch,TORSO,SNAP
+SeatSnap,FRONT_QUICK,SeatSnap_A SeatSnap_B,20,land 19,Front tie > Ready + Seated,TORSO,SLAM
+SeatedBoot,SEATED_BACK,SeatedBoot_A SeatedBoot_B,30,contact 17,Ready > Ready + Seated,TORSO,SWEEP
+SeatedClub,SEATED_FRONT,SeatedClub_A SeatedClub_B,30,contact 17,Ready > Ready + Seated,HEAD,ELBOW
+ShortForearm,FRONT_QUICK TO_APRON,ShortForearm_A ShortForearm_B,25,contact 11,Front tie > Ready + Dazed,HEAD,ELBOW
+ShoulderTrapIn,HEAD_PRONE,ShoulderTrapIn_A ShoulderTrapIn_B,17,lock 15,FaceDown > ShoulderTrap,ARMS,ARM
+SkyClubHit,TOP_STANDING,SkyClubHit_A SkyClubHit_B,37,contact 23,Platform > Ready / receiver reacts,HEAD,ELBOW
+SkyCrash,TOP_STANDING,SkyCrash_A SkyCrash_B,38,"launch 7, contact 20, land 30",Platform > FaceDown + Back,TORSO,SLAM
+SkyKneeHit,TOP_DOWN,SkyKneeHit_A SkyKneeHit_B,37,contact 28,Platform > Kneeling / receiver reacts,TORSO,SWEEP
+SnapToss,FRONT_QUICK,SnapToss_A SnapToss_B,38,"catch 6, land 29",Front tie > Ready + Seated,TORSO,SLAM
+SpinElbow,STANDING,SpinElbow,29,contact 14,Ready > Ready,HEAD,ELBOW
+SplitDrop,TEAM_SANDWICH,SplitDrop_A SplitDrop_B SplitDrop_C,42,"catch 9, release 21, land 30",Team > Two ready + Back,TORSO,SLAM
+SpringPressHit,ROPES_IN,SpringPressHit_A SpringPressHit_B,37,contact 28,Platform > FaceDown / receiver reacts,TORSO,SNAP
+StompHit,SUPINE,StompHit_A StompHit_B,25,contact 12,Ready > Ready / receiver reacts,LEGS,SWEEP
+Sweep,FRONT_QUICK FRONT_STRONG,Sweep_A Sweep_B,31,"release 12, land 23",Front tie > Ready + Back,LEGS,SWEEP
+ThunderFall,FRONT_STRONG,ThunderFall_A ThunderFall_B,45,"lift 16, land 30",Front tie > Ready + Back,TORSO,SLAM
+TieKnee,FRONT_QUICK,TieKnee_A TieKnee_B,25,contact 11,Front tie > Ready + Dazed,TORSO,SWEEP
+Trip,FRONT_QUICK,Trip_A Trip_B,31,"release 12, land 23",Front tie > Ready + Back,LEGS,SWEEP
+TwinCatch,TEAM_WHIP,TwinCatch_A TwinCatch_B TwinCatch_C,42,"catch 9, release 21, land 30",Team > Two ready + Back,TORSO,SLAM
+TwinLift,TEAM_FRONT TEAM_INSIDE,TwinLift_A TwinLift_B TwinLift_C,42,"catch 9, release 21, land 30",Team > Two ready + Back,TORSO,SLAM
+TwinRear,TEAM_REAR,TwinRear_A TwinRear_B TwinRear_C,42,"catch 9, release 21, land 30",Team > Two ready + Back,TORSO,SLAM
+VaultPressHit,ROPES_OUT TOP,VaultPressHit_A VaultPressHit_B,37,contact 28,Platform > FaceDown / receiver reacts,TORSO,SNAP
+VerticalSuplex,FRONT_QUICK FRONT_STRONG,VerticalSuplex_A VerticalSuplex_B,58,"lift 16, release 34, land 45",Front tie > Back + Back,TORSO,SLAM
+WalkoutPose,ENTRY,WalkoutPose,51,pose 20,Ready > Ready,TORSO,SNAP

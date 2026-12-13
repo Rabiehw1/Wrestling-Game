@@ -1,15 +1,16 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
+#include "build/move_types.h"
 
 enum { FIGHTERS = 2, MATCH_HZ = 60, MOMENTUM_LIMIT = 100, WEAR_LIMIT = 100 };
-enum { STRONG_GRAPPLE_HOLD = 22, ACTION_BUFFER_TICKS = 10, KICKOUT_MIN_TICKS = 14 };
+enum { STRONG_STRIKE_HOLD = 14, STRONG_GRAPPLE_HOLD = 22, ACTION_BUFFER_TICKS = 10, KICKOUT_MIN_TICKS = 14 };
 
 typedef enum { VOLT_MODEL, ATLAS_MODEL, RELAMPAGO_MODEL, ROSTER_COUNT, REFEREE_MODEL = ROSTER_COUNT } FighterModel;
 typedef enum { HEAD, ARMS, TORSO, LEGS, BODY_PARTS } BodyPart;
 typedef enum { QUICK_GRAPPLE, STRONG_GRAPPLE, GRAPPLE_TIERS } GrappleTier;
 typedef enum { GRAPPLE_BODY, GRAPPLE_ARM, GRAPPLE_LEG, GRAPPLE_TARGETS } GrappleTarget;
-typedef enum { STANDING_MOVE, GRAPPLE_ENTRY, CLINCH_MOVE } MovePosition;
+typedef enum { STANDING_MOVE, GRAPPLE_ENTRY, CLINCH_MOVE, GROUND_MOVE, CATALOG_MOVE } MovePosition;
 typedef enum {
     ANIM_JAB, ANIM_ELBOW, ANIM_AUTHORED_JAB, ANIM_REACH, ANIM_SNAP, ANIM_ARM,
     ANIM_SWEEP, ANIM_SLAM, ANIM_BREAKER, ANIM_FURNACE, ANIM_LIGHTNING, ANIM_COUNTER
@@ -17,7 +18,9 @@ typedef enum {
 typedef enum {
     NO_MOVE, VOLT_JAB, ATLAS_ELBOW, FLASH_JAB, QUICK_TIE_UP, STRONG_TIE_UP,
     SNAPDOWN, ARM_WRENCH, LEG_SWEEP, BODY_SLAM, SHOULDER_THROW, LEG_DROP,
-    CIRCUIT_BREAKER, FURNACE_DROP, LIGHTNING_JAB, COUNTER_MOVE, MOVE_COUNT
+    CIRCUIT_BREAKER, FURNACE_DROP, LIGHTNING_JAB, COUNTER_MOVE,
+#include "build/move_ids.inc"
+    MOVE_COUNT
 } MoveId;
 
 typedef struct {
@@ -41,12 +44,24 @@ typedef struct {
 } Move;
 
 typedef struct {
-    MoveId by_tier[GRAPPLE_TIERS][GRAPPLE_TARGETS];
-} GrappleMoves;
+    MoveContext context;
+    MoveCommand command;
+    bool proposed;
+} MoveBinding;
 
 typedef struct {
-    MoveId strike, finisher;
-    const GrappleMoves *grapples;
+    const char *action;
+    MoveId move;
+} MoveAssignment;
+
+const MoveBinding *move_binding(int slot);
+const MoveAssignment *move_assignment(MoveSetId set, int slot);
+int move_slot(MoveContext context, MoveCommand command);
+MoveId wrestler_move(FighterModel model, MoveContext context, MoveCommand command);
+
+typedef struct {
+    MoveSetId set;
+    MoveId finisher;
     GrappleTarget preferred_grapple;
     int strong_grapple_chance;
 } WrestlerStyle;
@@ -56,10 +71,10 @@ extern const WrestlerStyle wrestler_styles[ROSTER_COUNT];
 
 typedef struct {
     float x, z;
-    bool strike, grapple, grapple_released, grapple_held, reverse, pin, finish, reset;
+    bool strike, strike_held, strike_released, run, grapple, grapple_released, grapple_held, reverse, pin, finish, reset;
 } Input;
 
-typedef enum { ACTION_NONE, ACTION_STRIKE, ACTION_GRAPPLE, ACTION_PIN, ACTION_FINISH } QueuedAction;
+typedef enum { ACTION_NONE, ACTION_STRIKE, ACTION_HEAVY, ACTION_COMBO, ACTION_GRAPPLE, ACTION_PIN, ACTION_FINISH } QueuedAction;
 typedef enum { NO_CUE, REVERSED, MISSED_COUNTER, KICKED_OUT, LOST_GRIP } MatchCue;
 typedef struct {
     float x, z, angle, step, walk;
@@ -69,7 +84,8 @@ typedef struct {
     MoveId move;
     int age;
     QueuedAction queued;
-    GrappleTarget target;
+    bool side, up, low, running;
+    int strike_ticks;
     int buffer;
     MatchCue cue;
     int cue_left;
@@ -98,6 +114,7 @@ typedef struct {
 typedef struct {
     int owner, left;
     GrappleTier tier;
+    bool rear;
 } Clinch;
 
 typedef struct {

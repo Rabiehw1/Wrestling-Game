@@ -9,18 +9,25 @@ An original 3D Nintendo 64 wrestling game. Pick Volt Mercer, Atlas Cinder, or Re
 | Title | **Start** opens the roster. **A** starts the entrance showcase. |
 | Roster | **D-pad / stick** picks a wrestler. **A** confirms the highlighted slot and queues the entrances after both picks. **L** switches between CPU and local play. **R** changes the CPU difficulty. **Start** begins a match with the displayed lineup. |
 | Entrance | **B** opens or closes the bio. **A** advances. **Start** skips. |
-| Standing | **D-pad / stick** moves. **A** strikes. In grabbing range, tap **B** for a quick grapple or hold **B** through the charge cue for a strong grapple. |
-| Clinch | **A** works the body, **Left / Right + A** works the arms, and **Down + A** works the legs. |
-| Defense | Time **L** during an incoming move to reverse it. A missed counter briefly leaves you open. |
-| Finish | Land attacks and counters to build Momentum. Press **R** in range when the finisher is ready. Press **Z** to cover a downed wrestler. |
+| Standing | Move with the D-pad or stick. Tap **A** near the opponent to grapple or hold **A** for a strong grapple. Tap **B** to strike, hold **B** for a heavy strike, or press **A+B** together. Directions and distance select variants. |
+| Clinch | Press **A** or **B** with neutral, left/right, up or down. Start behind the opponent for a rear tie. In a strong tie, flick the stick for a special when Momentum is ready. |
+| Running | Hold **C-Down** to run. Use **B**, **A+B** or **A** for a running attack or grab. |
+| Defense | Time **L** to reverse an incoming move. **R** also reverses during an incoming attack. A missed counter briefly leaves you open. |
+| Ground | **B** attacks a downed opponent. **A** uses a head or leg move based on approach. Flick the stick for a ground special. **L** or **Z** covers when eligible. |
+| Finish | Land attacks and counters to build Momentum. **R** is a finisher shortcut when ready and the opponent is idle. |
 | On your back | Press **B** when the pin meter's marker crosses gold. You get one attempt per count. |
 | Results | **Start** rematches the current lineup. **B** returns to the roster. |
 
 Local matches use Nintendo 64 controller ports 1 and 2. The CPU mode uses port 1. Each wrestler's HUD shows Momentum and damage to the head, arms, body, and legs. Leg damage slows movement and arm damage makes grapples harder to hold.
 
+## Wrestler move sets
+
+Every wrestler must fill all 139 [move slots](moves/slots.csv), including provisional inputs.
+See [adding a wrestler](docs/movesets.md) for the template workflow, validation and playable subset.
+
 ## Build and test
 
-In a libdragon toolchain shell, run `make` at the repository root. It produces `wrestling-game.z64`. Run `make test` with a host C compiler to check the match rules without launching the emulator. On Windows with MSYS2 UCRT64, use `make test HOST_CC=gcc`.
+With Python 3.9+ installed, in a libdragon toolchain shell, run `make` at the repository root. It produces `wrestling-game.z64`. Run `make test` with a host C compiler to check the match rules without launching the emulator. On Windows with MSYS2 UCRT64, use `make test HOST_CC=gcc`.
 
 The arena uses depth-buffered geometry, textured crowds and ring surfaces, articulated wrestlers, and a tracking camera. See the [development roadmap](docs/roadmap.md), [Phase 0 and 1 verification](docs/phase-0-1.md), and [asset provenance](assets/README.md).
 

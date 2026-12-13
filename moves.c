@@ -1,28 +1,34 @@
 #include "match.h"
+#include <stddef.h>
 
-static const GrappleMoves singles_grapples = {
-    .by_tier = {
-        [QUICK_GRAPPLE] = { SNAPDOWN, ARM_WRENCH, LEG_SWEEP },
-        [STRONG_GRAPPLE] = { BODY_SLAM, SHOULDER_THROW, LEG_DROP },
-    },
-};
+#include "build/move_sets.inc"
 
-const WrestlerStyle wrestler_styles[ROSTER_COUNT] = {
-    [VOLT_MODEL] = {
-        .strike = VOLT_JAB, .finisher = CIRCUIT_BREAKER, .grapples = &singles_grapples,
-        .preferred_grapple = GRAPPLE_ARM, .strong_grapple_chance = 38,
-    },
-    [ATLAS_MODEL] = {
-        .strike = ATLAS_ELBOW, .finisher = FURNACE_DROP, .grapples = &singles_grapples,
-        .preferred_grapple = GRAPPLE_BODY, .strong_grapple_chance = 66,
-    },
-    [RELAMPAGO_MODEL] = {
-        .strike = FLASH_JAB, .finisher = LIGHTNING_JAB, .grapples = &singles_grapples,
-        .preferred_grapple = GRAPPLE_LEG, .strong_grapple_chance = 25,
-    },
-};
+const MoveBinding *move_binding(int slot)
+{
+    return slot > 0 && slot <= REQUIRED_SLOTS ? &bindings[slot] : NULL;
+}
+
+const MoveAssignment *move_assignment(MoveSetId set, int slot)
+{
+    return (unsigned)set < SET_COUNT && move_binding(slot) ? &sets[set][slot] : NULL;
+}
+
+int move_slot(MoveContext context, MoveCommand command)
+{
+    for (int i = 1; i <= REQUIRED_SLOTS; ++i)
+        if (bindings[i].context == context && bindings[i].command == command) return i;
+    return 0;
+}
+
+MoveId wrestler_move(FighterModel model, MoveContext context, MoveCommand command)
+{
+    if ((unsigned)model >= ROSTER_COUNT) return NO_MOVE;
+    const MoveAssignment *entry = move_assignment(wrestler_styles[model].set, move_slot(context, command));
+    return entry ? entry->move : NO_MOVE;
+}
 
 const Move moves[MOVE_COUNT] = {
+#include "build/move_defs.inc"
     [VOLT_JAB] = {
         .name = "Dockside jab", .animation = ANIM_JAB, .reach = 1.28f,
         .timing = { .contact = 12, .duration = 23, .reverse_from = 3 },

@@ -1,0 +1,140 @@
+id,context,command,proposed,input,section,setup,situation,notes
+1,FRONT_QUICK,A,false,A,Front grapples,Weak front tie,Neutral,
+2,FRONT_QUICK,SIDE_A,false,← / → + A,Front grapples,Weak front tie,Side,
+3,FRONT_QUICK,UP_A,false,↑ + A,Front grapples,Weak front tie,Up,
+4,FRONT_QUICK,DOWN_A,false,↓ + A,Front grapples,Weak front tie,Down,
+5,FRONT_QUICK,B,false,B,Front grapples,Weak front tie,Neutral,
+6,FRONT_QUICK,SIDE_B,false,← / → + B,Front grapples,Weak front tie,Side,
+7,FRONT_QUICK,UP_B,false,↑ + B,Front grapples,Weak front tie,Up,
+8,FRONT_QUICK,DOWN_B,false,↓ + B,Front grapples,Weak front tie,Down,
+9,FRONT_STRONG,A,false,A,Front grapples,Strong front tie,Neutral,
+10,FRONT_STRONG,SIDE_A,false,← / → + A,Front grapples,Strong front tie,Side,
+11,FRONT_STRONG,UP_A,false,↑ + A,Front grapples,Strong front tie,Up,
+12,FRONT_STRONG,DOWN_A,false,↓ + A,Front grapples,Strong front tie,Down,
+13,FRONT_STRONG,B,false,B,Front grapples,Strong front tie,Neutral,
+14,FRONT_STRONG,SIDE_B,false,← / → + B,Front grapples,Strong front tie,Side,
+15,FRONT_STRONG,UP_B,false,↑ + B,Front grapples,Strong front tie,Up,
+16,FRONT_STRONG,DOWN_B,false,↓ + B,Front grapples,Strong front tie,Down,
+17,FRONT_STRONG,SPECIAL,true,Stick,Front grapples,Special • full meter,Strong front tie,
+18,REAR_QUICK,A,false,A,Rear grapples & strikes,Weak rear tie,Neutral,
+19,REAR_QUICK,DIR_A,false,Dir + A,Rear grapples & strikes,Weak rear tie,Any direction,
+20,REAR_QUICK,B,false,B,Rear grapples & strikes,Weak rear tie,Neutral,
+21,REAR_QUICK,DIR_B,false,Dir + B,Rear grapples & strikes,Weak rear tie,Any direction,
+22,REAR_STRONG,A,false,A,Rear grapples & strikes,Strong rear tie,Neutral,
+23,REAR_STRONG,DIR_A,false,Dir + A,Rear grapples & strikes,Strong rear tie,Any direction,
+24,REAR_STRONG,B,false,B,Rear grapples & strikes,Strong rear tie,Neutral,
+25,REAR_STRONG,DIR_B,false,Dir + B,Rear grapples & strikes,Strong rear tie,Any direction,
+26,REAR_STRONG,SPECIAL,true,Stick,Rear grapples & strikes,Rear special and defense,Strong rear tie,
+27,DEFEND_REAR_QUICK,L,true,L,Rear grapples & strikes,Rear special and defense,Counter weak tie,
+28,DEFEND_REAR_STRONG,L,true,L,Rear grapples & strikes,Rear special and defense,Counter strong tie,
+29,STANDING_CLOSE,B,true,Tap B • close,Rear grapples & strikes,Standing strikes • suggested range split for light B,Light hand strike,
+30,STANDING_CLOSE,DIR_B,true,Dir + tap B • close,Rear grapples & strikes,Standing strikes • suggested range split for light B,Light hand strike,
+31,STANDING_FAR,B,true,Tap B • far,Rear grapples & strikes,Standing strikes • suggested range split for light B,Light leg strike,
+32,STANDING_FAR,DIR_B,true,Dir + tap B • far,Rear grapples & strikes,Standing strikes • suggested range split for light B,Light leg strike,
+33,STANDING,HOLD_B,false,Hold B,Rear grapples & strikes,Standing strikes • suggested range split for light B,Strong strike,
+34,STANDING,DIR_HOLD_B,false,Dir + hold B,Rear grapples & strikes,Standing strikes • suggested range split for light B,Strong strike,
+35,STANDING,AB,false,A + B,Rear grapples & strikes,Standing strikes • suggested range split for light B,Strong strike,Thunder uses a moving strike. Reserve clearance.
+36,DUCK,B,true,B while ducking,Rear grapples & strikes,Standing strikes • suggested range split for light B,Ducking Attack,
+37,DEFEND_PUNCH,R_B,true,R then B,Rear grapples & strikes,Counters and movement,Counter Punch,
+38,DEFEND_PUNCH,R_SPECIAL,true,R then stick,Rear grapples & strikes,Counters and movement,Special vs punch,
+39,CAUGHT_KICK,A,false,A after catch,Rear grapples & strikes,Counters and movement,Counter Kick,
+40,CAUGHT_KICK,B,false,B after catch,Rear grapples & strikes,Counters and movement,Counter Kick,
+41,CAUGHT_KICK,SPECIAL,true,Stick after catch,Rear grapples & strikes,Counters and movement,Special Counter Kick,Blend from a successful catch to the tie.
+42,STANDING,MOVE,false,D-pad,Rear grapples & strikes,Counters and movement,Walking Moves,
+43,RUN,B,false,C↓ + B,Running & ground moves,Running • standing target,Weak Running Attack,
+44,RUN,AB,false,C↓ + A + B,Running & ground moves,Running • standing target,Weak Running Attack,
+45,RUN,DIR_B,false,Dir + C↓ + B,Running & ground moves,Running • standing target,Strong Running Attack,
+46,RUN,DIR_AB,false,Dir + C↓ + A + B,Running & ground moves,Running • standing target,Strong Running Attack,
+47,RUN_FRONT,A,false,C↓ + A,Running & ground moves,Running • standing target,Running Front Grapple,
+48,RUN_REAR,A,false,C↓ + A,Running & ground moves,Running • standing target,Running Back Grapple,
+49,RUN_SUPINE,B,true,Run then B,Running & ground moves,Running • grounded target and evasion,Face up,Position relative to the feet.
+50,RUN_PRONE,B,true,Run then B,Running & ground moves,Running • grounded target and evasion,Face down,
+51,RUN_SEATED_FRONT,B,true,Run then B,Running & ground moves,Running • grounded target and evasion,Sitting Up,
+52,RUN_SEATED_BACK,B,true,Run then B,Running & ground moves,Running • grounded target and evasion,Sitting Down,
+53,RUN,L,true,Run then L,Running & ground moves,Running • grounded target and evasion,Evasion,
+54,HEAD_SUPINE,A,true,A,Running & ground moves,Ground control • upper body,Face up,
+55,HEAD_PRONE,A,true,A,Running & ground moves,Ground control • upper body,Face down,
+56,HEAD_SEATED_FRONT,A,true,A,Running & ground moves,Ground control • upper body,Sitting Up,
+57,HEAD_SEATED_BACK,A,true,A,Running & ground moves,Ground control • upper body,Sitting Down,Rotate into the shared seat hold first.
+58,HEAD_SUPINE,SPECIAL,true,Stick,Running & ground moves,Ground control • upper body,Face up • special,The actor must align beside the shoulder.
+59,HEAD_PRONE,SPECIAL,true,Stick,Running & ground moves,Ground control • upper body,Face down • special,
+60,LEGS_SUPINE,A,true,A,Running & ground moves,Ground control • legs,Face up,
+61,LEGS_PRONE,A,true,A,Running & ground moves,Ground control • legs,Face down,
+62,LEGS_SUPINE,SPECIAL,true,Stick,Running & ground moves,Ground control • legs,Face up • special,Reuse the hold and alter game logic for special damage.
+63,LEGS_PRONE,SPECIAL,true,Stick,Running & ground moves,Ground control • legs,Face down • special,Reuse the hold and alter game logic for special damage.
+64,SUPINE,B,true,B,Running & ground moves,Ground strikes,Face up,
+65,PRONE,B,true,B,Running & ground moves,Ground strikes,Face down,
+66,SEATED_FRONT,B,true,B,Running & ground moves,Ground strikes,Sitting Up,
+67,SEATED_BACK,B,true,B,Running & ground moves,Ground strikes,Sitting Down,
+68,CORNER,B,false,B,Corner & top rope,Corner strikes and counters,Corner strike,
+69,CORNER,DIR_B,false,Dir + B,Corner & top rope,Corner strikes and counters,Corner strike,Enter a front tie at the pad.
+70,CORNER,RUN_B,false,C↓ + B,Corner & top rope,Corner strikes and counters,Running Corner strike,
+71,CORNER,RUN_AB,false,C↓ + A + B,Corner & top rope,Corner strikes and counters,Running Corner strike,Stop travel at the pad.
+72,DEFEND_CORNER_WHIP,R,true,R,Corner & top rope,Corner strikes and counters,Whipped into corner,
+73,INVERTED,B,false,B,Corner & top rope,Inverted opponent,Inverted strike,
+74,INVERTED,DIR_B,false,Dir + B,Corner & top rope,Inverted opponent,Inverted strike,
+75,INVERTED,RUN_B,true,Run then B,Corner & top rope,Inverted opponent,Running Inverted strike,
+76,CORNER_FRONT_QUICK,A,false,A,Corner & top rope,Corner tie • facing you,Weak tie,
+77,CORNER_FRONT_QUICK,B,false,B,Corner & top rope,Corner tie • facing you,Weak tie,
+78,CORNER_FRONT_STRONG,A,false,A,Corner & top rope,Corner tie • facing you,Strong tie,Use HangRelease to return to the mat.
+79,CORNER_FRONT_STRONG,B,false,B,Corner & top rope,Corner tie • facing you,Strong tie,Place receiver on raised pad.
+80,CORNER_FRONT_STRONG,SPECIAL,true,Stick,Corner & top rope,Corner tie • facing you,Special,Uses the same lift with special game rules.
+81,CORNER_REAR_QUICK,A,false,A,Corner & top rope,Corner tie • facing away,Weak tie,
+82,CORNER_REAR_QUICK,B,false,B,Corner & top rope,Corner tie • facing away,Weak tie,Use the rear hold at the pads.
+83,CORNER_REAR_STRONG,A,false,A,Corner & top rope,Corner tie • facing away,Strong tie,
+84,CORNER_REAR_STRONG,B,false,B,Corner & top rope,Corner tie • facing away,Strong tie,
+85,CORNER_REAR_STRONG,SPECIAL,true,Stick,Corner & top rope,Corner tie • facing away,Special,Uses the same drop with special game rules.
+86,DEFEND_CORNER_FRONT,L,true,L,Corner & top rope,Corner defense,Front Counter Grapple,
+87,DEFEND_CORNER_REAR,L,true,L,Corner & top rope,Corner defense,Back Counter Grapple,
+88,TOP_STANDING,B,true,B,Corner & top rope,Top rope and corner taunts,Standing,
+89,TOP_STANDING_OUTSIDE,B,true,B,Corner & top rope,Top rope and corner taunts,Standing outside,
+90,TOP_STANDING,SPECIAL,true,Stick,Corner & top rope,Top rope and corner taunts,Standing • special,
+91,TOP_DOWN,B,true,B,Corner & top rope,Top rope and corner taunts,Down,
+92,TOP_DOWN_OUTSIDE,B,true,B,Corner & top rope,Top rope and corner taunts,Down outside,
+93,TOP_DOWN,SPECIAL,true,Stick,Corner & top rope,Top rope and corner taunts,Down • special,
+94,TOP,A,true,A,Corner & top rope,Top rope and corner taunts,Turnbuckle Inside Attack,Launch from a raised position.
+95,CORNER,STICK,true,Stick,Corner & top rope,Top rope and corner taunts,Corner Taunt,Orient toward the crowd.
+96,TOP,STICK,true,Stick,Corner & top rope,Top rope and corner taunts,Turnbuckle Taunt,
+97,TO_APRON,A,false,Tap A,"Ropes, apron & rebounds",From the ring toward the apron,Weak Grapple to apron,Set the tie along the apron edge.
+98,TO_APRON,HOLD_A,false,Hold A,"Ropes, apron & rebounds",From the ring toward the apron,Strong Grapple to apron,Adjust receiver height to apron.
+99,TO_APRON,SPECIAL,true,Stick,"Ropes, apron & rebounds",From the ring toward the apron,Special Grapple to apron,Use a separate fall after the shove.
+100,DEFEND_FROM_APRON,L,true,L,"Ropes, apron & rebounds",From the ring toward the apron,Counter from apron,Rotate to the ring side for the return.
+101,ROPES_IN,B,true,B,"Ropes, apron & rebounds",Ropes and running dives,Rope Inside Attack,
+102,ROPES_OUT,B,true,B,"Ropes, apron & rebounds",Ropes and running dives,Flying Attack,
+103,ROPES_OUT,RUN_A,false,Run then A,"Ropes, apron & rebounds",Ropes and running dives,Running diving Attack,Receiver needs an independent reaction.
+104,ROPES_OUT,RUN_DIR_A,false,Run then Dir + A,"Ropes, apron & rebounds",Ropes and running dives,Running diving Attack,Snap both actors to the same launch plane.
+105,ROPES_OUT,RUN_STICK,true,Run then stick,"Ropes, apron & rebounds",Ropes and running dives,Running Diving Taunt,
+106,REBOUND_SELF,B,true,B on rebound,"Ropes, apron & rebounds",Ropes and running dives,Rebound Flying Attack,Play RopeReturn first.
+107,APRON_IN,B,true,B,"Ropes, apron & rebounds",From the apron,Apron kick to inside,Face the ring.
+108,APRON_OUT,B,true,B,"Ropes, apron & rebounds",From the apron,Apron kick to outside,Face the floor. Adjust target height.
+109,FROM_APRON,A,false,Tap A,"Ropes, apron & rebounds",From the apron,Weak Grapple from apron,
+110,FROM_APRON,HOLD_A,false,Hold A,"Ropes, apron & rebounds",From the apron,Strong Grapple from apron,Reverse pair facing for the outside direction.
+111,FROM_APRON,SPECIAL,true,Stick,"Ropes, apron & rebounds",From the apron,Special Grapple from apron,
+112,DEFEND_TO_APRON,L,true,L,"Ropes, apron & rebounds",From the apron,Counter to apron,
+113,APRON_OUT,A,true,A,"Ropes, apron & rebounds",From the apron,Dive to floor,
+114,APRON_OUT,RUN_A,true,Run then A,"Ropes, apron & rebounds",From the apron,Running Dive to floor,Run into the edge first.
+115,APRON_IN_STANDING,A,true,A,"Ropes, apron & rebounds",From the apron,Ring • standing,
+116,APRON_IN_DOWN,A,true,A,"Ropes, apron & rebounds",From the apron,Ring • down,Set the landing plane at mat height.
+117,APRON_IN_STANDING,SPECIAL,true,Stick,"Ropes, apron & rebounds",From the apron,Ring • special,
+118,APRON,STICK,true,Stick,"Ropes, apron & rebounds",From the apron,Apron Taunt,Lock movement to the apron.
+119,REBOUND,B,true,B,"Ropes, apron & rebounds",Opponent returning from an Irish whip,Irish whip Attack,Start after RopeReturn.
+120,REBOUND_QUICK,A,false,Tap A,"Ropes, apron & rebounds",Opponent returning from an Irish whip,Weak setup,
+121,REBOUND_QUICK,HOLD_A,false,Hold A,"Ropes, apron & rebounds",Opponent returning from an Irish whip,Weak setup,
+122,REBOUND_STRONG,A,false,Tap A,"Ropes, apron & rebounds",Opponent returning from an Irish whip,Strong setup,
+123,REBOUND_STRONG,HOLD_A,false,Hold A,"Ropes, apron & rebounds",Opponent returning from an Irish whip,Strong setup,
+124,REBOUND_STRONG,SPECIAL,true,Stick,"Ropes, apron & rebounds",Opponent returning from an Irish whip,Special,
+125,STANDING,STICK_UP,true,Stick ↑,Taunts & team moves,Taunts and celebrations,Taunt1,
+126,STANDING,STICK_SIDE,true,Stick ← / →,Taunts & team moves,Taunts and celebrations,Taunt2,
+127,STANDING,STICK_DOWN,true,Stick ↓,Taunts & team moves,Taunts and celebrations,Taunt3,
+128,STANDING,SPECIAL,true,Stick • full,Taunts & team moves,Taunts and celebrations,Special Taunt,
+129,DUCK,STICK,true,Duck + stick,Taunts & team moves,Taunts and celebrations,Ducking Taunt,
+130,WIN,STICK,true,Stick after win,Taunts & team moves,Taunts and celebrations,Celebration Taunt,
+131,ENTRY,STICK,true,Stick on entry,Taunts & team moves,Taunts and celebrations,Entry Way Taunt,
+132,TEAM_FRONT,A,true,A,Taunts & team moves,Double team and defense,Front Grapple,
+133,TEAM_REAR,A,true,A,Taunts & team moves,Double team and defense,Back Grapple,
+134,TEAM_SANDWICH,A,true,A,Taunts & team moves,Double team and defense,Sandwich Grapple,Use a converging formation. Exact sandwich staging needs a separate pass.
+135,TEAM_WHIP,A,true,A,Taunts & team moves,Double team and defense,Irish whip Grapple,
+136,TEAM_ATTACK,B,true,B,Taunts & team moves,Double team and defense,Double Team Attack,Group strike variant. ShoulderSeat is a separate setup.
+137,TEAM_OUTSIDE,B,true,B,Taunts & team moves,Double team and defense,Attack to outside,Apply edge transition after the lift.
+138,TEAM_INSIDE,B,true,B,Taunts & team moves,Double team and defense,Attack to ring,Use ring return before the shared lift.
+139,TEAM_DEFEND,L,true,L,Taunts & team moves,Double team and defense,Counter Attack,Pin pair only. Third actor must disengage separately.

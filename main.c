@@ -62,6 +62,7 @@ typedef struct {
     uint64_t started, paused, next_tick, won_at;
     Camera camera;
     Input input[FIGHTERS];
+    bool stick_active[FIGHTERS];
 } Show;
 
 static void caption(int x,int y,const char *text)
@@ -321,7 +322,7 @@ static const char *action_caption(const Match *match,int player)
         }
     }
     if (w->move!=NO_MOVE) return moves[w->move].name;
-    if (match_can_pin(match,player)) return "Z   Cover";
+    if (match_can_pin(match,player)) return "L / Z   Cover";
     if (!w->stagger && !w->down && w->momentum>=finisher->cost) return "R   Finisher ready";
     return NULL;
 }
@@ -378,7 +379,7 @@ static void match_hud(const Match *match,const FighterModel lineup[FIGHTERS])
             panel(40,11,240,31,dark);
             rdpq_text_printf(NULL,DISPLAY_FONT,49,24,"P%d  %s CLINCH",match->clinch.owner+1,
                              match->clinch.tier==STRONG_GRAPPLE?"STRONG":"QUICK");
-            caption(49,36,"A Body   Left/Right+A Arm   Down+A Leg");
+            caption(49,36,"Dir + A / B     Strong + stick: special");
             panel(40,40,240*match->clinch.left/76,2,profiles[lineup[match->clinch.owner]].accent);
         }
     }
@@ -444,7 +445,10 @@ static void begin_match(Show *show,Match *match,uint64_t time)
 {
     match_start(match,(MatchConfig){.lineup={show->lineup[0],show->lineup[1]},.rules=&singles_rules});
     cpu_start(&show->opponent, 1+show->lineup[0]*31+show->lineup[1]*7+show->cpu_level);
-    for (int i=0;i<FIGHTERS;++i) show->input[i]=(Input){0};
+    for (int i=0;i<FIGHTERS;++i) {
+        show->input[i]=(Input){0};
+        show->stick_active[i]=false;
+    }
     show->segment=MATCH;
     show->bio=false;
     show->won_at=0;
@@ -483,7 +487,8 @@ static void update_match(Match *match,Show *show,uint64_t now)
         const unsigned events=match_update(match,step);
         for(int i=0;i<FIGHTERS;++i) {
             Input *input=&show->input[i];
-            *input=(Input){.x=input->x,.z=input->z,.grapple_held=input->grapple_held};
+            *input=(Input){.x=input->x,.z=input->z,.grapple_held=input->grapple_held,
+                           .strike_held=input->strike_held,.run=input->run};
         }
         if (events&(MATCH_SLAM|MATCH_COUNTER|MATCH_KICKOUT)) sound_hit(true);
         else if (events&(MATCH_STRIKE|MATCH_COUNT)) sound_hit(false);
@@ -500,9 +505,10 @@ static void update_match(Match *match,Show *show,uint64_t now)
     }
 }
 
-static void controller_input(Input *input,joypad_inputs_t state,
+static void controller_input(Show *show,const Match *match,int player,joypad_inputs_t state,
                              joypad_buttons_t pressed,joypad_buttons_t released)
 {
+    Input *input=&show->input[player];
     const int dpad_x=(int)state.btn.d_right-(int)state.btn.d_left;
     const int dpad_z=(int)state.btn.d_down-(int)state.btn.d_up;
     if (dpad_x || dpad_z) {
@@ -513,13 +519,22 @@ static void controller_input(Input *input,joypad_inputs_t state,
         input->x=state.stick_x/85.0f;
         input->z=-state.stick_y/85.0f;
     }
-    input->strike|=pressed.a;
-    input->grapple|=pressed.b;
-    input->grapple_released|=released.b;
-    input->grapple_held=state.btn.b;
-    input->reverse|=pressed.l;
-    input->finish|=pressed.r;
-    input->pin|=pressed.z;
+    input->grapple|=pressed.a;
+    input->grapple_released|=released.a;
+    input->grapple_held=state.btn.a;
+    input->strike|=pressed.b;
+    input->strike_released|=released.b;
+    input->strike_held=state.btn.b;
+    input->run=state.btn.c_down || pressed.c_down;
+    const bool cover=match_can_pin(match,player);
+    const bool incoming=match->wrestler[1-player].move!=NO_MOVE;
+    input->pin|=pressed.z || (pressed.l && cover);
+    input->reverse|=(pressed.l && !cover) || (pressed.r && incoming);
+    const bool tilt=abs(state.stick_x)>55 || abs(state.stick_y)>55;
+    const bool special=match->wrestler[1-player].down ||
+                       (match->clinch.owner==player && match->clinch.tier==STRONG_GRAPPLE);
+    input->finish|=(pressed.r && !incoming) || (special && tilt && !show->stick_active[player]);
+    show->stick_active[player]=tilt;
     input->reset|=pressed.start;
 }
 
@@ -578,7 +593,7 @@ static void process_controllers(Show *show,Match *match,const ControllerSample *
         if (sample->time>=show->next_tick+MATCH_STEP_US)
             update_match(match,show,sample->time-MATCH_STEP_US);
         for (int i=0; i<FIGHTERS; ++i)
-            controller_input(&show->input[i],sample->held[i],sample->pressed[i],sample->released[i]);
+            controller_input(show,match,i,sample->held[i],sample->pressed[i],sample->released[i]);
         update_match(match,show,sample->time);
         break;
     }
