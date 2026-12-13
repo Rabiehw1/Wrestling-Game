@@ -44,6 +44,8 @@ static void move_to(Wrestler *w, float x, float z, const MatchRules *rules)
 static void set_move(Wrestler *w, MoveId id)
 {
     w->move = id;
+    w->grab_ticks=0;
+    w->assisting=false;
     w->age = 0;
     w->strike_ticks = 0;
     w->charge = 0;
@@ -64,6 +66,7 @@ void match_start(Match *match, MatchConfig config)
         .wrestler = {{.x = -1.35f}, {.x = 1.35f, .angle = 3.14159f}},
         .clinch = {.owner = -1},
         .pin = {.cover = -1},
+        .hold = {.owner = -1},
         .result = {.winner = -1},
     };
 }
@@ -76,7 +79,8 @@ int match_hold_ticks(const Wrestler *w)
 bool match_can_pin(const Match *match, int player)
 {
     const Wrestler *w = &match->wrestler[player], *other = &match->wrestler[1-player];
-    return match->clinch.owner < 0 && standing(w) && w->move == NO_MOVE && !w->charge &&
+    return match->hold.owner<0 && w->zone==MAT && other->zone==MAT &&
+           other->ground==SUPINE && w->state==FREE && match->clinch.owner < 0 && standing(w) && w->move == NO_MOVE && !w->charge &&
            other->down > 19 && other->down_duration - other->down >= PIN_SETTLE_TICKS &&
            within(w, other, pin_reach);
 }
@@ -169,22 +173,38 @@ static void advance_wrestler(Wrestler *w, const Input *input, bool tied)
     queue_action(w, input, tied);
     if (w->move != NO_MOVE && ++w->age >= moves[w->move].timing.duration) set_move(w, NO_MOVE);
     if (w->stagger) --w->stagger;
-    if (w->down) --w->down;
+    if (w->down && !--w->down) w->ground=SUPINE;
     if (w->recoil) --w->recoil;
     if (w->cue_left) --w->cue_left;
     w->walk *= .78f;
 }
 
+static float edge(const Wrestler *w);
+static bool grounded_context(const Wrestler *a,const Wrestler *b,MoveContext ctx);
+
 static void walk(Wrestler *w, const Input *input, const MatchRules *rules)
 {
+    if (w->zone==PERCHED || w->state!=FREE || w->ducking || w->grab_ticks) return;
     const float magnitude_sq = input->x*input->x + input->z*input->z;
     if (magnitude_sq <= .12f*.12f) return;
     const float magnitude = sqrtf(magnitude_sq);
     const float pace = 1 - .0045f*w->wear[LEGS];
     const float speed = (input->run ? .079f : .048f)*pace / fmaxf(1, magnitude);
-    move_to(w, w->x + input->x*speed, w->z + input->z*speed, rules);
+    if (w->zone==MAT) {
+        move_to(w, w->x + input->x*speed, w->z + input->z*speed, rules);
+        if (input->run && edge(w)>=rules->boundary && w->move==NO_MOVE) {
+            w->state=SELF_RETURN;
+            w->state_ticks=30;
+            w->vx=-input->x*1.65f;
+            w->vz=-input->z*1.65f;
+        }
+    } else {
+        float *along=fabsf(w->x)>fabsf(w->z)?&w->z:&w->x;
+        *along=clampf(*along+(along==&w->x?input->x:input->z)*speed,-2.8f,2.8f);
+    }
     w->walk = fminf(1.0f, magnitude);
-    w->step += w->walk * .22f * pace;
+    const int cycle=moves[w->motion].timing.duration;
+    w->step += w->walk * (cycle ? 6.2831853f/cycle : .10f) * pace * (input->run?1.65f:1);
     w->angle = atan2f(input->z, input->x);
     w->recoil = 0;
 }
@@ -192,7 +212,9 @@ static void walk(Wrestler *w, const Input *input, const MatchRules *rules)
 static void separate(Match *match)
 {
     Wrestler *a = &match->wrestler[0], *b = &match->wrestler[1];
-    if (match->clinch.owner >= 0 || a->down || b->down) return;
+    if (match->clinch.owner >= 0 || a->down || b->down ||
+        a->zone!=MAT || b->zone!=MAT || a->state!=FREE || b->state!=FREE ||
+        moves[a->move].position==DIVE_MOVE || moves[b->move].position==DIVE_MOVE) return;
     float dx = b->x - a->x, dz = b->z - a->z;
     const float distance_sq = dx*dx + dz*dz;
     if (distance_sq >= body_spacing*body_spacing) return;
@@ -217,9 +239,15 @@ static float reach_for(const Wrestler *w, const Move *move)
 static bool can_connect(const Match *match, int player, const Move *move)
 {
     const Wrestler *w = &match->wrestler[player], *other = &match->wrestler[1-player];
-    if (move->position == CATALOG_MOVE) return false;
+    if (move->position == POSE_MOVE || other->evasion) return false;
+    if (move->position==DIVE_MOVE)
+        return w->age<=move->timing.contact && w->land_zone==other->zone &&
+               hypotf(w->land_x-other->x,w->land_z-other->z)<=move->reach;
+    if (move->position==ASSIST_MOVE || move->position==RETURN_MOVE || move->position==RING_MOVE)
+        return !other->down && within(w,other,move->reach) && match->clinch.owner<0;
+    if (w->zone!=other->zone) return false;
     if (move->position == GROUND_MOVE)
-        return other->down && match->clinch.owner < 0 && within(w, other, move->reach);
+        return grounded_context(w,other,move->context) && match->clinch.owner < 0 && within(w, other, move->reach);
     if (other->down) return false;
     if (move->position == CLINCH_MOVE || (move->cost && match->clinch.owner >= 0))
         return match->clinch.owner == player;
@@ -236,7 +264,7 @@ bool match_attack_reaches(const Match *match, int attacker)
 
 static bool can_attempt_counter(const Wrestler *w)
 {
-    return standing(w) && w->move == NO_MOVE && !w->charge;
+    return standing(w) && w->state!=HANGING && w->state!=CAUGHT && w->move == NO_MOVE && !w->charge;
 }
 
 bool match_counter_open(const Match *match, int defender)
@@ -249,6 +277,8 @@ bool match_counter_open(const Match *match, int defender)
            match_attack_reaches(match, attacker);
 }
 
+static void zone(Match *m,Wrestler *w,RingZone next);
+
 static unsigned try_counter(Match *match, int defender)
 {
     Wrestler *w = &match->wrestler[defender], *other = &match->wrestler[1-defender];
@@ -260,6 +290,7 @@ static unsigned try_counter(Match *match, int defender)
         return MATCH_NO_EVENT;
     }
     match->clinch.owner = -1;
+    if (moves[other->move].position==DIVE_MOVE) zone(match,other,other->land_zone);
     set_move(other, NO_MOVE);
     other->stagger = 29;
     other->recoil = 29;
@@ -284,6 +315,8 @@ static bool behind(const Wrestler *w, const Wrestler *other)
     return (w->x-other->x)*cosf(other->angle) + (w->z-other->z)*sinf(other->angle) < -.35f;
 }
 
+#include "ring_states.inc"
+
 static MoveCommand tie_button(const Wrestler *w, bool a, bool rear)
 {
     if (rear && (w->low || w->up || w->side)) return a ? CMD_DIR_A : CMD_DIR_B;
@@ -307,6 +340,7 @@ static void choose_action(Match *match, int player, const Input *input)
     const QueuedAction action = w->queued;
     w->queued = ACTION_NONE;
     w->buffer = 0;
+    if (situational_action(match,player,input,action)) return;
     const FighterModel model = match->config.lineup[player];
     const bool directed = w->low || w->up || w->side;
     const bool a = action == ACTION_GRAPPLE;
@@ -316,13 +350,16 @@ static void choose_action(Match *match, int player, const Input *input)
         const bool strong = match->clinch.tier == STRONG_GRAPPLE;
         MoveContext ctx = rear ? (strong ? CTX_REAR_STRONG : CTX_REAR_QUICK)
                                : (strong ? CTX_FRONT_STRONG : CTX_FRONT_QUICK);
-        if (action == ACTION_FINISH && strong) {
+        if (match->clinch.corner)
+            ctx = rear ? (strong ? CTX_CORNER_REAR_STRONG : CTX_CORNER_REAR_QUICK)
+                       : (strong ? CTX_CORNER_FRONT_STRONG : CTX_CORNER_FRONT_QUICK);
+        if ((action == ACTION_FINISH || input->gesture) && strong) {
             MoveId special = wrestler_move(model, ctx, CMD_SPECIAL);
             if (special && w->momentum >= moves[special].cost) {
                 start_aimed_move(w, other, special);
             }
         } else if (a || action == ACTION_STRIKE) {
-            MoveId id = wrestler_move(model, ctx, tie_button(w, a, rear));
+            MoveId id = wrestler_move(model, ctx, match->clinch.corner ? (a ? CMD_A : CMD_B) : tie_button(w, a, rear));
             if (id && moves[id].position == CLINCH_MOVE) start_aimed_move(w, other, id);
         }
         return;
@@ -331,15 +368,8 @@ static void choose_action(Match *match, int player, const Input *input)
         MoveContext ctx;
         MoveCommand cmd;
         if (other->down) {
-            if (action == ACTION_COMBO) return;
-            if (a) {
-                if (w->running) return;
-                ctx = behind(w, other) ? CTX_HEAD_SUPINE : CTX_LEGS_SUPINE;
-                cmd = CMD_A;
-            } else {
-                ctx = w->running ? CTX_RUN_SUPINE : CTX_SUPINE;
-                cmd = CMD_B;
-            }
+            if (action != ACTION_COMBO) ground_action(match,player,a,false);
+            return;
         } else if (w->running) {
             ctx = a ? (behind(w, other) ? CTX_RUN_REAR : CTX_RUN_FRONT) : CTX_RUN;
             cmd = a ? CMD_A : action == ACTION_COMBO ? (directed ? CMD_DIR_AB : CMD_AB)
@@ -360,7 +390,7 @@ static void choose_action(Match *match, int player, const Input *input)
             return;
         }
         MoveId id = wrestler_move(model, ctx, cmd);
-        if (id && moves[id].position != CATALOG_MOVE && !moves[id].cost)
+        if (id && moves[id].position == STANDING_MOVE && !moves[id].cost)
             start_aimed_move(w, other, id);
         return;
     }
@@ -370,9 +400,11 @@ static void choose_action(Match *match, int player, const Input *input)
         if (match_can_pin(match, player)) begin_pin(match, player);
         break;
     case ACTION_FINISH: {
-        const MoveId id = other->down
-            ? wrestler_move(model, behind(w, other) ? CTX_HEAD_SUPINE : CTX_LEGS_SUPINE, CMD_SPECIAL)
-            : style->finisher;
+        if (other->down) {
+            ground_action(match,player,true,true);
+            return;
+        }
+        const MoveId id = style->finisher;
         if (id && moves[id].cost > 0 && w->momentum >= moves[id].cost &&
             within(w, other, moves[id].reach))
             start_aimed_move(w, other, id);
@@ -390,19 +422,25 @@ static void establish_clinch(Match *match, int player, GrappleTier tier)
     other->queued = ACTION_NONE;
     other->stagger = 0;
     face(w, other);
+    const bool corner=other->state==CORNERED || at_pad(match,other);
+    other->state=FREE;
     const bool rear = behind(w, other);
     if (rear) other->angle = w->angle;
     else face(other, w);
     match->clinch = (Clinch){
         .owner = player,
         .left = CLINCH_TICKS + (tier == STRONG_GRAPPLE ? 10 : 0) - w->wear[ARMS]/3,
-        .tier = tier, .rear = rear,
+        .tier = tier, .rear = rear, .corner=corner,
     };
 }
 
 static unsigned apply_hit(Match *match, int player, const Move *move)
 {
     Wrestler *w = &match->wrestler[player], *other = &match->wrestler[1-player];
+    if (moves[other->move].position==DIVE_MOVE && other->age<moves[other->move].timing.contact)
+        zone(match,other,other->land_zone);
+    const bool grounded=other->down>0;
+    const GroundPose previous=other->ground;
     const MoveEffect effect = move->effect;
     const bool finisher = move->cost > 0;
     other->wear[effect.target] = clamp_int(other->wear[effect.target] + effect.wear, 0, WEAR_LIMIT);
@@ -413,12 +451,14 @@ static unsigned apply_hit(Match *match, int player, const Move *move)
     const bool down = effect.knockdown > 0 || other->wear[effect.target] == WEAR_LIMIT;
     set_move(other, NO_MOVE);
     other->queued = ACTION_NONE;
-    face(other, w);
+    if (!grounded) face(other, w);
     other->stagger = down ? 0 : effect.stagger + other->wear[HEAD]/25;
     other->recoil = down ? 0 : other->stagger + 12;
     other->down = other->down_duration = down ? (effect.knockdown ? effect.knockdown : 58) : 0;
+    if (grounded && down) other->down_duration+=18;
     other->finisher_down = down && finisher;
     match->clinch.owner = -1;
+    after_hit(match,player,move,previous);
     return down || finisher ? MATCH_SLAM : MATCH_STRIKE;
 }
 
@@ -461,19 +501,45 @@ unsigned match_update(Match *match, const Input input[FIGHTERS])
         match_start(match, match->config);
         return MATCH_BELL;
     }
-    if (match->result.winner >= 0) return MATCH_NO_EVENT;
+    if (match->result.winner >= 0) {
+        int winner=match->result.winner;
+        Wrestler *champ=&match->wrestler[winner];
+        if (input[winner].gesture)
+            set_move(champ,match_presentation(match->config.lineup[winner],true));
+        else if (champ->move && ++champ->age>=moves[champ->move].timing.duration)
+            set_move(champ,NO_MOVE);
+        return MATCH_NO_EVENT;
+    }
     ++match->frames;
+    if (match->hold.owner>=0) return submission_tick(match,input);
     if (match->pin.cover >= 0) return update_pin(match, input);
     unsigned events = MATCH_NO_EVENT;
-    for (int i = 0; i < FIGHTERS; ++i) advance_wrestler(&match->wrestler[i], &input[i], match->clinch.owner >= 0);
-    for (int i = 0; i < FIGHTERS; ++i)
-        if (input[i].reverse) events |= try_counter(match, i);
-    for (int i = 0; i < FIGHTERS; ++i) {
-        choose_action(match, i, &input[i]);
-        if (match->pin.cover >= 0) return events;
-        Wrestler *w = &match->wrestler[i];
-        if (match->clinch.owner < 0 && standing(w) && w->move == NO_MOVE && !w->charge)
-            walk(w, &input[i], match->config.rules);
+    for (int i=0; i<FIGHTERS; ++i) {
+        advance_wrestler(&match->wrestler[i],&input[i],match->clinch.owner>=0);
+        update_ring(match,i,&input[i]);
+    }
+    for (int i=0; i<FIGHTERS; ++i) {
+        Wrestler *w=&match->wrestler[i];
+        if (!input[i].reverse && !input[i].counter) continue;
+        if (input[i].counter && w->state==CORNERED && match->clinch.owner<0) continue;
+        if (defense(match,i,&input[i])) events|=MATCH_COUNTER;
+        else if (input[i].reverse && input[i].run && standing(w) && !w->move &&
+                 match->clinch.owner<0 && w->state==FREE) {
+            w->queued=ACTION_NONE;
+            perform(match,i,CTX_RUN,CMD_L);
+        } else if (input[i].reverse || match_counter_open(match,i)) events|=try_counter(match,i);
+    }
+    for (int i=0; i<FIGHTERS; ++i) {
+        choose_action(match,i,&input[i]);
+        if (match->pin.cover>=0) return events;
+        Wrestler *w=&match->wrestler[i];
+        if (match->clinch.owner<0 && standing(w) && !w->charge && (!w->move || w->evasion)) {
+            walk(w,&input[i],match->config.rules);
+            if (w->walk>.1f && !w->move) {
+                w->motion=wrestler_move(match->config.lineup[i],CTX_STANDING,CMD_MOVE);
+                w->motion_ticks=2;
+            }
+        }
     }
     separate(match);
     events |= resolve_contact(match);

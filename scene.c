@@ -113,7 +113,8 @@ static ProjectedVertex project(ViewVertex p, float max_s, float max_t)
 static void submit(const ProjectedVertex *a, const ProjectedVertex *b, const ProjectedVertex *c,
                    Material material, color_t color)
 {
-    if (used==TRIANGLE_LIMIT || (a->outside & b->outside & c->outside)) return;
+    if (a->outside & b->outside & c->outside) return;
+    if (used==TRIANGLE_LIMIT) scene_flush();
     const float *x=a->attributes, *y=b->attributes, *z=c->attributes;
     const float area=(y[0]-x[0])*(z[1]-x[1])-(y[1]-x[1])*(z[0]-x[0]);
     if (fabsf(area)<0.16f) return;
@@ -271,6 +272,8 @@ void scene_flush(void)
             rdpq_triangle(textured?&TRIFMT_ZBUF_SHADE_TEX:&TRIFMT_ZBUF_SHADE,p[0],p[1],p[2]);
         }
     }
+    used=0;
+    memset(heads,0xff,sizeof(heads));
     rdpq_set_mode_standard();
 }
 

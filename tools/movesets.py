@@ -121,7 +121,7 @@ def compile_tables(root):
             action = assignments[i]
             s = slots[i]
             if action in actions:
-                key = (action,s["context"],s["command"]=="SPECIAL")
+                key = (action,s["context"],s["command"] in ("SPECIAL", "R_SPECIAL"))
                 move = variants.setdefault(key, "CAT_" + action + "_" + s["context"] + ("_SPECIAL" if key[2] else ""))
             else:
                 move = action
@@ -151,26 +151,54 @@ def compile_tables(root):
         standing = ctx in ("STANDING","STANDING_CLOSE","STANDING_FAR")
         running = ctx in ("RUN","RUN_FRONT","RUN_REAR") and action != "EvadeRoll"
         tie = ctx in ("FRONT_QUICK","FRONT_STRONG","REAR_QUICK","REAR_STRONG")
-        ground = ctx in ("SUPINE","RUN_SUPINE","HEAD_SUPINE","LEGS_SUPINE")
-        active = (standing or running or tie or ground) and impact > 0 and not (standing and ("pose" in events or "foot" in events))
-        if not active:
-            pos = "CATALOG_MOVE"
+        ground = ctx.startswith(("HEAD_", "LEGS_", "RUN_SEATED", "SEATED_")) or ctx in (
+            "SUPINE", "PRONE", "RUN_SUPINE", "RUN_PRONE")
+        pose = "pose" in events or "foot" in events or "evade" in events
+        dive = ctx.startswith(("TOP", "ROPES_", "APRON_IN_", "REBOUND_SELF")) or action in (
+            "ApronDiveHit", "ApronSky")
+        if pose:
+            pos = "POSE_MOVE"
+        elif ctx.startswith("DEFEND_") or ctx in ("CAUGHT_KICK", "TEAM_DEFEND"):
+            pos = "RETURN_MOVE"
+        elif ctx.startswith("TEAM_"):
+            pos = "ASSIST_MOVE"
+        elif dive:
+            pos = "DIVE_MOVE"
         elif ground:
             pos = "GROUND_MOVE"
-        elif tie and not (ctx == "FRONT_STRONG" and special):
+        elif (tie and not (ctx == "FRONT_STRONG" and special)) or ctx.startswith(("CORNER_FRONT_", "CORNER_REAR_")):
             pos = "CLINCH_MOVE"
-        else:
+        elif standing or running or ctx == "DUCK":
             pos = "STANDING_MOVE"
+        else:
+            pos = "RING_MOVE"
+        active = not pose
+        require(not active or impact > 0, f"missing contact for {action}")
+        outcome = entry["states"].split(">")[-1].split("+")[-1].strip()
+        landing = "PRONE" if outcome == "FaceDown" else "SEATED" if outcome in ("Seated","Kneeling") else "SUPINE"
+        flags = f".context = CTX_{ctx}, .landing = {landing}"
+        if "lock" in events:
+            flags += ", .submission = true"
+        if "hook" in events:
+            flags += ", .invert = true"
+        if "Kick" in action or "Boot" in action:
+            flags += ", .kick = true"
         target, anim = entry["target"], entry["pose"]
         require(target in ("HEAD","ARMS","LEGS","TORSO") and anim in ("SNAP","SWEEP","SLAM","ELBOW","JAB","ARM","COUNTER"),action)
-        heavy = strong or running or ctx == "STANDING"
+        heavy = strong or running or ctx == "STANDING" or pos in ("ASSIST_MOVE", "DIVE_MOVE")
         wear = 38 if special else 24 if heavy else 14 if tie else 10
         down = 125 if special else 84 if heavy or 'land' in events else 0
-        if ground: down = 42
+        if ground:
+            down = 60
+        elif landing != "SUPINE":
+            down = max(down, 110)
+        if pose:
+            down = 0
         cost = 70 if special else 0
+        reach = 1.85 if pos in ("RING_MOVE","ASSIST_MOVE","DIVE_MOVE","RETURN_MOVE") else 1.62 if running else 1.43
         defs.append(f'    [{code}] = {{.name = "{label}", .animation = ANIM_{anim}, .position = {pos}, '
-                    f'.tier = {"STRONG" if strong else "QUICK"}_GRAPPLE, .reach = {1.62 if running else 1.43}f, .cost = {cost}, '
-                    f'.timing = {{{impact}, {duration}, {max(1,impact//3)}}}, '
+                    f'.tier = {"STRONG" if strong else "QUICK"}_GRAPPLE, .reach = {reach}f, .cost = {cost}, '
+                    f'{flags}, .timing = {{{impact}, {duration}, {max(1,impact//3)}}}, '
                     f'.effect = {{{target}, {wear if active else 0}, {0 if special or not active else 14}, {0 if down else 16}, {down}}}}},')
     return {"move_types.h":header,"move_ids.inc":[f"    {x}," for x in variants.values()],
             "move_sets.inc":tables,"move_defs.inc":defs}

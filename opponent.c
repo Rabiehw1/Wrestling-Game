@@ -44,6 +44,11 @@ Input cpu_input(CpuOpponent *cpu, const Match *match, CpuLevel level)
             return (Input){.strike = true};
         return (Input){0};
     }
+    if (match->hold.owner>=0) {
+        if (match->hold.owner==CPU_SLOT) return (Input){0};
+        return (Input){.strike=match->hold.ticks%(24-level*6)==0,
+                       .x=self->x>0?.65f:-.65f};
+    }
     if (cpu->grapple_ticks) {
         --cpu->grapple_ticks;
         if (cpu->grapple_ticks && self->charge) return (Input){.grapple_held = true};
@@ -57,8 +62,13 @@ Input cpu_input(CpuOpponent *cpu, const Match *match, CpuLevel level)
         other->age < incoming->timing.contact && roll(cpu, 100) < settings->counter_chance)
         return (Input){.reverse = true};
     if (self->stagger || self->down || self->move != NO_MOVE) return (Input){0};
+    if (self->state==CORNERED && self->state_ticks==175)
+        return (Input){.counter=roll(cpu,100)<settings->counter_chance};
+    if (self->zone!=MAT) return (Input){.cross=true};
     if (match->clinch.owner >= 0) {
         if (match->clinch.owner == CPU_SLOT && match->clinch.left < 46 - settings->reaction_ticks) {
+            if (!match->clinch.corner && roll(cpu,100)<17)
+                return (Input){.whip=true,.x=other->x>0?1:-1,.z=roll(cpu,2)};
             const GrappleTarget part = roll(cpu, 100) < 65 ? style->preferred_grapple : (GrappleTarget)roll(cpu, GRAPPLE_TARGETS);
             return (Input){.strike = true, .x = part == GRAPPLE_ARM, .z = part == GRAPPLE_LEG};
         }
@@ -67,6 +77,16 @@ Input cpu_input(CpuOpponent *cpu, const Match *match, CpuLevel level)
     if (match_can_pin(match, CPU_SLOT)) return (Input){.pin = true};
     const float dx = other->x - self->x, dz = other->z - self->z;
     const float distance = sqrtf(dx*dx + dz*dz);
+    if (other->state==RETURNING && distance<1.6f)
+        return (Input){.grapple=true};
+    if (other->zone==FLOOR_ZONE && fmaxf(fabsf(self->x),fabsf(self->z))>2.60f)
+        return (Input){.strike=true};
+    if (other->zone==APRON_EDGE && distance<1.65f)
+        return (Input){.grapple=true};
+    if (other->zone==PERCHED && distance<1.50f)
+        return (Input){.x=-dx/fmaxf(.01f,distance),.z=-dz/fmaxf(.01f,distance)};
+    if (other->down && other->ground!=SUPINE && distance<1.15f)
+        return (Input){.change=true};
     if (distance > (other->down ? .98f : 1.00f))
         return (Input){.x = dx/distance, .z = dz/distance};
     if (other->down || match->frames < cpu->think_at) return (Input){0};

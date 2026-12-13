@@ -242,7 +242,7 @@ static void complete_move_sets(void)
     assert(!move_slot(CTX_REAR_QUICK,CMD_SPECIAL));
     assert(!strcmp(move_assignment(SET_blaze,17)->action,"HighArc"));
     assert(!strcmp(move_assignment(SET_thunder,17)->action,"ThunderFall"));
-    assert(moves[wrestler_move(VOLT_MODEL,CTX_TEAM_FRONT,CMD_A)].position == CATALOG_MOVE);
+    assert(moves[wrestler_move(VOLT_MODEL,CTX_TEAM_FRONT,CMD_A)].position == ASSIST_MOVE);
 }
 
 static void all_tie_buttons(void)

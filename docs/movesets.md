@@ -22,18 +22,27 @@ Blaze and Thunder preserve the two spreadsheet columns as templates. Volt and Re
 
 For example, slot 7 is a quick front tie followed by Up+B. Volt uses HipToss and Atlas uses VerticalSuplex. To change Volt only, replace `7,HipToss` in volt.csv with `7,VerticalSuplex`. Use `wrestler_move(VOLT_MODEL, CTX_FRONT_QUICK, CMD_UP_B)` in C. The two-stage lookup also works for unregistered templates through `move_assignment(SET_blaze, 7)`. Invalid queries return NO_MOVE, zero or NULL as appropriate.
 
-## Match support
+## Match controls
 
-The singles game dispatches these 45 slots through the profile. Host tests exercise selection and contact for all three fighters.
+All 139 slots have a gameplay or presentation route. Use the D-pad to move or aim. Flick the analog stick for gestures and return it to center before the next gesture. Specials require 70 Momentum. Blaze and Thunder remain templates. Volt, Atlas and Relampago are selectable.
 
-| Slots | Live situations |
+| Situation | Controls |
 | --- | --- |
-| 1–26 | Quick and strong front and rear ties, both buttons and specials |
-| 29–35 | Near and far taps, heavy strikes and simultaneous A+B |
-| 43–49 | Running strikes, running grabs and a running attack against a downed opponent |
-| 54, 58, 60, 62, 64 | Face-up head and leg actions, specials and a ground strike |
+| Standing | Tap A for a quick tie or hold A for a strong tie. Approach from behind for rear control. Tap or hold B, use a direction with B, or press A+B. Distance selects short and long attacks. Hold Z and press B to duck and strike when a cover is unavailable. |
+| In a tie | Use A or B with neutral, side, up or down. C-Left switches front and rear control. Flick the stick in a strong tie for a special. R releases. |
+| Running | Hold C-Down while moving. Use A, B or A+B to attack. L evades. Run into the ropes and press B on the return. |
+| Whip and rebound | Press C-Down in a tie. Aim straight at the ropes or diagonally at a corner. On the return use B, tap A or hold A. The original tie sets the rebound tier. Flick the stick for a strong rebound special. |
+| Corner | Use B, direction+B, running B or running A+B. Grapple with A and follow with A or B. Strong front tie then A hangs the opponent upside down. Attack with B, direction+B or running B before they drop. A cornered defender can press R when the attacker approaches. |
+| Defense | Time L during startup for a reversal, including rear, corner, apron and assist counters. Use R+B or R+stick against a punch. Time R to catch a kick, then A, B or stick. |
+| Ground | C-Left cycles face up, face down and seated. Use B or running B. Use A near the head or legs, or from either side of a seated opponent. Flick the stick for a ground special. Cover a settled face-up opponent in the ring with Z or L. Press B in the gold window to kick out. |
+| Submissions | A locking ground move in the ring holds both players. Damage builds every 20 ticks. At full target damage after at least one second the defender submits. Tap A or B six times or crawl to a rope to escape. The attacker can release with R. A hold expires after four seconds. |
+| Ring movement | At a corner C-Up climbs or descends. C-Left at the ropes steps onto the apron when no ground turn is available. C-Up crosses between mat and apron or climbs from the floor. On the apron hold C-Down and press C-Up to drop to the floor. |
+| Top rope and ropes | From the top use A or B. B adapts to standing, downed and outside opponents. Flick the stick for an in-ring special when ready. At the ropes use B, running A or running direction+A against an outside opponent. |
+| Apron | Tap or hold A from the ring toward the apron. From the apron use direction with tap or hold A to grapple inward. Use the stick for the corresponding special, keeping the direction for an inward grapple. Neutral A dives, B kicks, and running A attacks outside. |
+| Taunts | Flick up, sideways or down while standing, or use the stick while ducking, running at the ropes, in a corner, on the apron or on top. Available specials take priority. Use the stick during an entrance or after a win for a pose. |
+| Partner assists | Hold C-Right and press A from front, rear, or on a rebound. Add a direction for a sandwich. B calls a strike, sends an opponent outside at the ropes, or sends them in from the apron. Assists use a temporary third wrestler and a seven-second cooldown. Singles rules remain in effect. |
 
-The other 94 slots remain required and queryable. CATALOG_MOVE keeps unsupported situations out of damage resolution. The baseline game still handles walking, counters, presentations and pinning separately. Distinct prone and seated states, sustained submissions, corner, rope, apron, aerial and team sequences still need gameplay integration. A head or leg grab currently resolves as one timed hit. Blaze and Thunder have no selectable models here.
+The host tests exercise profile selection for all three playable models, damage at contact for attacks, and linked sequences for whips, inversions, ring movement and submissions. They do not measure animation quality, controller feel or console performance.
 
 The clip roles, events, and states describe the source animation inventory. The compiler converts authored 24 Hz event frames to 60 Hz match ticks. It assigns provisional wear and knockdown by move type. The console uses existing procedural poses for new actions until dedicated clips are imported. Native moves keep their authored definitions in moves.c. The original 70-point special threshold remains in effect.
 

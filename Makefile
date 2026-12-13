@@ -41,11 +41,17 @@ $(N64_MKDFS_ROOT)/%.pcm: assets/%.pcm
 HOST_CC ?= cc
 HOST_TEST := $(BUILD_DIR)/match-test$(if $(filter Windows_NT,$(OS)),.exe)
 
-test: $(HOST_TEST)
+RING_TEST := $(BUILD_DIR)/ring-test$(if $(filter Windows_NT,$(OS)),.exe)
+
+test: $(HOST_TEST) $(RING_TEST)
 	$(PYTHON) -B tests/movesets_test.py
 	./$(HOST_TEST)
+	./$(RING_TEST)
 
-$(HOST_TEST): $(MOVE_TABLES) tests/match_test.c match.c moves.c opponent.c match.h opponent.h
+$(RING_TEST): $(MOVE_TABLES) tests/ring_test.c match.c ring_states.inc moves.c match.h
+	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/ring_test.c match.c moves.c -lm -o "$@"
+
+$(HOST_TEST): $(MOVE_TABLES) tests/match_test.c match.c ring_states.inc moves.c opponent.c match.h opponent.h
 	@mkdir -p $(dir $@)
 	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/match_test.c match.c moves.c opponent.c -lm -o "$@"
 

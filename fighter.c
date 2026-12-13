@@ -266,12 +266,35 @@ static FighterPose build_pose(const Wrestler *w, FighterDirection d, bool atlas)
     }
     const float fallen=fall_amount(w,d.action);
     pose.fall=-1.52f*fallen;
+    if (d.action==IN_RING && w->ground==PRONE) pose.fall=-pose.fall;
+    if (d.action==IN_RING && w->ground==SEATED) {
+        pose.fall=-.14f*fallen;
+        pose.pelvis_drop=.68f*fallen;
+    }
+    if (w->state==HANGING) pose.fall=3.04f;
+    if (w->ducking || w->zone==PERCHED) {
+        pose.pelvis_drop+=.25f;
+        pose.lean+=.45f;
+    }
+    if (w->evasion) pose.lean+=.9f;
+    if (moves[w->move].position==DIVE_MOVE) pose.lean+=1.05f*hit;
+    if (d.action==IN_RING && moves[w->move].position==GROUND_MOVE) {
+        pose.pelvis_drop+=.39f*hit;
+        pose.lean+=.85f*hit;
+    }
     pose.lean*=1-fallen;
-    pose.pelvis_drop*=1-fallen;
+    if (w->ground!=SEATED) pose.pelvis_drop*=1-fallen;
     const float reach=atlas?1.031f:1;
     for (int i=0;i<2;++i) {
         const int side=2*i-1;
-        const Targets t=targets(w,d,side,hit);
+        Targets t=targets(w,d,side,hit);
+        if (w->ground==SEATED && fallen>0)
+            t.ankle=vmix(t.ankle,v3(.72f,.11f,side*.21f),fallen);
+        if (moves[w->move].position==POSE_MOVE && !w->evasion && d.action==IN_RING) {
+            float height=1.78f+.16f*sinf(d.time*7+side);
+            t.wrist=vmix(t.wrist,v3(.23f,height,side*.57f),hit);
+            t.elbow_hint=v3(.18f,1.48f,side*.7f);
+        }
         FighterSide *limb=&pose.sides[i];
         limb->shoulder=v3(-.012f,1.405f,side*.337f);
         limb->wrist=t.wrist;
@@ -328,7 +351,7 @@ static RelampagoClip relampago_action(const Wrestler *w, FighterDirection d, flo
         *phase=clampf(1-w->recoil/42.0f,0,1);
         return RELAMPAGO_RECOIL;
     }
-    if (!w->down && !w->stagger && !w->charge && w->move==NO_MOVE &&
+    if (!w->down && !w->stagger && !w->charge && !w->ducking && w->state==FREE && w->zone!=PERCHED && w->move==NO_MOVE &&
         w->walk<.07f && w->wear[ARMS]<20 && w->wear[LEGS]<20) {
         *phase=fmodf(d.time,2.29f)/2.29f;
         return RELAMPAGO_GUARD;
@@ -340,9 +363,9 @@ void fighter_draw(const Wrestler *w, FighterModel model, FighterDirection direct
 {
     const bool atlas=model==ATLAS_MODEL;
     const FighterPose pose=build_pose(w,direction,atlas);
-    const float fall=-pose.fall/1.52f;
-    if (direction.lift>=0) shadow(w->x,w->z,w->angle,fall,atlas);
-    const V3 origin=v3(w->x,direction.lift+fall*.245f,w->z);
+    const float fall=fminf(1,fabsf(pose.fall)/1.52f);
+    if (direction.lift>=0) shadow(w->x,w->z,w->angle+(pose.fall>0?pi:0),fall,atlas);
+    const V3 origin=v3(w->x,direction.lift+(w->state==HANGING?1.99f:fall*.245f),w->z);
     if (model==RELAMPAGO_MODEL) {
         float phase=0;
         const RelampagoClip clip=relampago_action(w,direction,&phase);

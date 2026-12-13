@@ -63,6 +63,7 @@ typedef struct {
     Camera camera;
     Input input[FIGHTERS];
     bool stick_active[FIGHTERS];
+    uint64_t pose_until;
 } Show;
 
 static void caption(int x,int y,const char *text)
@@ -171,7 +172,12 @@ static void entrance(surface_t *surface,const Show *show,uint64_t time)
     const WrestlerProfile *profile=&profiles[model];
     const float t=time/1000.0f;
     FighterDirection direction;
-    const Wrestler actor=entrance_actor(model,t,&direction);
+    Wrestler actor=entrance_actor(model,t,&direction);
+    if (time+show->started<show->pose_until) {
+        actor.move=match_presentation(model,false);
+        direction.action=VOLT_SALUTE;
+        direction.phase=1;
+    }
     const Camera camera=entrance_camera(&actor,model,t);
     scene_begin(surface,camera.eye,camera.target,camera.focal,camera.center_y,profile->backdrop);
     arena_draw(model,t);
@@ -310,6 +316,8 @@ static const char *action_caption(const Match *match,int player)
 {
     const Wrestler *w=&match->wrestler[player];
     const Move *finisher=&moves[wrestler_styles[match->config.lineup[player]].finisher];
+    const char *hint=match_state_hint(match,player);
+    if (hint && match->hold.owner>=0) return hint;
     if (match_counter_open(match,player)) return "L   Reverse";
     if (w->charge) return "Release quick / Hold strong";
     if (w->cue_left) {
@@ -322,6 +330,7 @@ static const char *action_caption(const Match *match,int player)
         }
     }
     if (w->move!=NO_MOVE) return moves[w->move].name;
+    if (hint) return hint;
     if (match_can_pin(match,player)) return "L / Z   Cover";
     if (!w->stagger && !w->down && w->momentum>=finisher->cost) return "R   Finisher ready";
     return NULL;
@@ -359,7 +368,7 @@ static void match_hud(const Match *match,const FighterModel lineup[FIGHTERS])
     if (match->result.winner>=0) {
         panel(76,15,168,42,dark);
         rdpq_text_printf(NULL,DISPLAY_FONT,96,31,"%s WINS",profiles[lineup[match->result.winner]].name);
-        caption(96,42,"By pinfall");
+        caption(96,42,match->result.finish==SUBMISSION?"By submission":"By pinfall");
         caption(87,53,"START Rematch    B Roster");
     } else if (match->pin.cover>=0) {
         panel(100,151,120,38,dark);
@@ -393,12 +402,23 @@ static void render_match(surface_t *surface,const Match *match,Show *show,uint64
     const int cover=winner<0?match->pin.cover:-1;
     const int clinch=match->clinch.owner;
     if (cover>=0) place_pin(actors,cover,show->lineup[1-cover]);
+    if (match->hold.owner>=0) {
+        Wrestler *holder=&actors[match->hold.owner], *target=&actors[1-match->hold.owner];
+        float along=target->ground==SEATED?.1f:match->hold.target==LEGS?.25f:1.22f;
+        float dx=cosf(target->angle), dz=sinf(target->angle);
+        float x=target->x-dx*along, z0=target->z-dz*along;
+        float side=z0*dx-x*dz>0?-1:1;
+        float reach=.56f+.045f*sinf(match->hold.ticks*.21f);
+        holder->x=x-dz*reach*side;
+        holder->z=z0+dx*reach*side;
+        holder->angle=atan2f(z0-holder->z,x-holder->x);
+    }
     track_match(camera,actors,cover);
     const float t=(now%60000)/1000.0f;
     scene_begin(surface,camera->eye,camera->target,camera->focal,camera->center_y,RGBA32(10,16,30,255));
     arena_draw(-1,t);
     const float mid=(actors[0].x+actors[1].x)*.5f, z=(actors[0].z+actors[1].z)*.5f;
-    referee_draw(clampf(mid-1.72f,-2.72f,2.72f),clampf(z-1.31f,-2.66f,2.6f),t,
+    if (!actors[0].assisting && !actors[1].assisting) referee_draw(clampf(mid-1.72f,-2.72f,2.72f),clampf(z-1.31f,-2.66f,2.6f),t,
                  cover>=0?match->pin.ticks:-1);
 
     for (int i=0;i<FIGHTERS;++i) {
@@ -434,6 +454,33 @@ static void render_match(surface_t *surface,const Match *match,Show *show,uint64
                 direction.lift=sinf((attacker->age-18)*3.14159f/11)*.52f;
             }
         }
+        if (winner<0 && match->hold.owner>=0) {
+            direction.action=match->hold.owner==i?PIN_COVER:IN_RING;
+            direction.phase=.9f;
+        }
+        if (winner==i && actor.move==match_presentation(model,true)) {
+            direction.action=VOLT_SALUTE;
+            direction.phase=.85f+.15f*sinf(t*8);
+        }
+        if (actor.zone==FLOOR_ZONE) direction.lift-=.80f;
+        if (actor.zone==PERCHED) direction.lift+=1.24f;
+        if (moves[actor.move].position==DIVE_MOVE && actor.age<=moves[actor.move].timing.contact)
+            direction.lift=actor.lift;
+        if (actor.assisting && winner<0) {
+            Wrestler helper=actor;
+            const Wrestler *target=&actors[1-i];
+            const bool opposite=moves[actor.move].context==CTX_TEAM_SANDWICH;
+            float x=opposite?target->x*2-actor.x:actor.x-sinf(actor.angle)*.86f;
+            float z=opposite?target->z*2-actor.z:actor.z+cosf(actor.angle)*.86f;
+            helper.x=clampf(x,-2.96f,2.96f);
+            helper.z=clampf(z,-2.96f,2.96f);
+            helper.angle=atan2f(target->z-helper.z,target->x-helper.x);
+            FighterModel partner=VOLT_MODEL;
+            while (partner==model || partner==show->lineup[1-i]) ++partner;
+            fighter_draw(&helper,partner,(FighterDirection){.action=CLINCH_ATTACK,.phase=1,.time=t});
+        }
+        if (actor.ground==PRONE && actor.down && direction.action==IN_RING)
+            actor.angle+=3.14159265f;
         fighter_draw(&actor,model,direction);
     }
     scene_flush();
@@ -473,6 +520,7 @@ static void begin_entrance(Show *show,int slot,bool showcase,uint64_t now)
     show->showcase=showcase;
     show->started=now;
     show->bio=false;
+    show->pose_until=0;
     sound_score(profiles[entrance_model(show)].theme);
 }
 
@@ -488,7 +536,8 @@ static void update_match(Match *match,Show *show,uint64_t now)
         for(int i=0;i<FIGHTERS;++i) {
             Input *input=&show->input[i];
             *input=(Input){.x=input->x,.z=input->z,.grapple_held=input->grapple_held,
-                           .strike_held=input->strike_held,.run=input->run};
+                           .strike_held=input->strike_held,.run=input->run,
+                           .duck=input->duck,.assist=input->assist};
         }
         if (events&(MATCH_SLAM|MATCH_COUNTER|MATCH_KICKOUT)) sound_hit(true);
         else if (events&(MATCH_STRIKE|MATCH_COUNT)) sound_hit(false);
@@ -516,8 +565,7 @@ static void controller_input(Show *show,const Match *match,int player,joypad_inp
         input->x=dpad_x*scale;
         input->z=dpad_z*scale;
     } else {
-        input->x=state.stick_x/85.0f;
-        input->z=-state.stick_y/85.0f;
+        input->x=input->z=0;
     }
     input->grapple|=pressed.a;
     input->grapple_released|=released.a;
@@ -526,14 +574,26 @@ static void controller_input(Show *show,const Match *match,int player,joypad_inp
     input->strike_released|=released.b;
     input->strike_held=state.btn.b;
     input->run=state.btn.c_down || pressed.c_down;
+    input->cross|=pressed.c_up;
+    input->change|=pressed.c_left;
+    input->whip|=pressed.c_down;
+    input->assist=state.btn.c_right || pressed.c_right;
+    input->duck=state.btn.z && !match_can_pin(match,player);
     const bool cover=match_can_pin(match,player);
     const bool incoming=match->wrestler[1-player].move!=NO_MOVE;
-    input->pin|=pressed.z || (pressed.l && cover);
-    input->reverse|=(pressed.l && !cover) || (pressed.r && incoming);
+    const bool release=match->hold.owner==player || match->clinch.owner==player;
+    const bool counter=incoming || match->wrestler[player].state==CORNERED;
+    input->pin|=(pressed.z || pressed.l) && cover;
+    input->reverse|=pressed.l && !cover;
+    input->counter|=pressed.r && counter;
+    input->release|=pressed.r && release;
     const bool tilt=abs(state.stick_x)>55 || abs(state.stick_y)>55;
-    const bool special=match->wrestler[1-player].down ||
-                       (match->clinch.owner==player && match->clinch.tier==STRONG_GRAPPLE);
-    input->finish|=(pressed.r && !incoming) || (special && tilt && !show->stick_active[player]);
+    if (tilt && !show->stick_active[player]) {
+        input->gesture=abs(state.stick_x)>abs(state.stick_y)?2:state.stick_y>0?1:3;
+        if (match->wrestler[1-player].down && match->wrestler[player].zone==MAT)
+            input->finish=true;
+    }
+    input->finish|=pressed.r && !counter && !release;
     show->stick_active[player]=tilt;
     input->reset|=pressed.start;
 }
@@ -565,6 +625,10 @@ static void process_controllers(Show *show,Match *match,const ControllerSample *
         }
         break;
     case ENTRANCE: {
+        if (abs(sample->held[0].stick_y)>55 || abs(sample->held[0].stick_x)>55) {
+            MoveId id=match_presentation(entrance_model(show),false);
+            show->pose_until=now+moves[id].timing.duration*1000/MATCH_HZ;
+        }
         if (start) {
             if (show->showcase) begin_roster(show);
             else begin_match(show,match,sample->time);

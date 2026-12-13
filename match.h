@@ -10,7 +10,7 @@ typedef enum { VOLT_MODEL, ATLAS_MODEL, RELAMPAGO_MODEL, ROSTER_COUNT, REFEREE_M
 typedef enum { HEAD, ARMS, TORSO, LEGS, BODY_PARTS } BodyPart;
 typedef enum { QUICK_GRAPPLE, STRONG_GRAPPLE, GRAPPLE_TIERS } GrappleTier;
 typedef enum { GRAPPLE_BODY, GRAPPLE_ARM, GRAPPLE_LEG, GRAPPLE_TARGETS } GrappleTarget;
-typedef enum { STANDING_MOVE, GRAPPLE_ENTRY, CLINCH_MOVE, GROUND_MOVE, CATALOG_MOVE } MovePosition;
+typedef enum { STANDING_MOVE, GRAPPLE_ENTRY, CLINCH_MOVE, GROUND_MOVE, RING_MOVE, POSE_MOVE, DIVE_MOVE, ASSIST_MOVE, RETURN_MOVE } MovePosition;
 typedef enum {
     ANIM_JAB, ANIM_ELBOW, ANIM_AUTHORED_JAB, ANIM_REACH, ANIM_SNAP, ANIM_ARM,
     ANIM_SWEEP, ANIM_SLAM, ANIM_BREAKER, ANIM_FURNACE, ANIM_LIGHTNING, ANIM_COUNTER
@@ -32,6 +32,9 @@ typedef struct {
     int wear, momentum, stagger, knockdown;
 } MoveEffect;
 
+typedef enum { SUPINE, PRONE, SEATED } GroundPose;
+typedef enum { MAT, APRON_EDGE, FLOOR_ZONE, PERCHED } RingZone;
+typedef enum { FREE, WHIPPED, RETURNING, CORNERED, HANGING, SELF_RETURN, CAUGHT } RingState;
 typedef struct {
     const char *name;
     MoveAnimation animation;
@@ -41,6 +44,9 @@ typedef struct {
     int cost;
     MoveTiming timing;
     MoveEffect effect;
+    MoveContext context;
+    GroundPose landing;
+    bool submission, invert, kick;
 } Move;
 
 typedef struct {
@@ -71,6 +77,8 @@ extern const WrestlerStyle wrestler_styles[ROSTER_COUNT];
 
 typedef struct {
     float x, z;
+    bool cross, change, whip, duck, assist, counter, release;
+    int gesture; // 1 up, 2 sideways, 3 down
     bool strike, strike_held, strike_released, run, grapple, grapple_released, grapple_held, reverse, pin, finish, reset;
 } Input;
 
@@ -86,12 +94,22 @@ typedef struct {
     QueuedAction queued;
     bool side, up, low, running;
     int strike_ticks;
+    GroundPose ground;
+    RingZone zone;
+    RingState state;
+    int state_ticks, grab_ticks, evasion, assist_wait;
+    GrappleTier whip_tier;
+    float vx, vz, lift, launch_x, launch_z, land_x, land_z;
+    RingZone land_zone;
+    bool ducking, assisting;
+    MoveId motion;
+    int motion_ticks;
     int buffer;
     MatchCue cue;
     int cue_left;
 } Wrestler;
 
-typedef enum { NO_FINISH, PINFALL } MatchFinish;
+typedef enum { NO_FINISH, PINFALL, SUBMISSION } MatchFinish;
 typedef enum { USED_FINISHER = 1, LANDED_REVERSAL = 2, WORE_DOWN_LIMB = 4 } MatchObjective;
 typedef struct {
     int winner;
@@ -114,7 +132,7 @@ typedef struct {
 typedef struct {
     int owner, left;
     GrappleTier tier;
-    bool rear;
+    bool rear, corner;
 } Clinch;
 
 typedef struct {
@@ -127,6 +145,7 @@ typedef struct {
     Wrestler wrestler[FIGHTERS];
     Clinch clinch;
     Pin pin;
+    struct { int owner, ticks, escapes; BodyPart target; } hold;
     MatchResult result;
     unsigned frames;
 } Match;
@@ -144,3 +163,6 @@ bool match_counter_open(const Match *match, int defender);
 bool match_attack_reaches(const Match *match, int attacker);
 int match_hold_ticks(const Wrestler *wrestler);
 KickoutWindow match_kickout_window(const Match *match);
+
+MoveId match_presentation(FighterModel model, bool winner);
+const char *match_state_hint(const Match *match, int player);

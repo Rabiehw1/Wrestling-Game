@@ -9,12 +9,16 @@ An original 3D Nintendo 64 wrestling game. Pick Volt Mercer, Atlas Cinder, or Re
 | Title | **Start** opens the roster. **A** starts the entrance showcase. |
 | Roster | **D-pad / stick** picks a wrestler. **A** confirms the highlighted slot and queues the entrances after both picks. **L** switches between CPU and local play. **R** changes the CPU difficulty. **Start** begins a match with the displayed lineup. |
 | Entrance | **B** opens or closes the bio. **A** advances. **Start** skips. |
-| Standing | Move with the D-pad or stick. Tap **A** near the opponent to grapple or hold **A** for a strong grapple. Tap **B** to strike, hold **B** for a heavy strike, or press **A+B** together. Directions and distance select variants. |
+| Standing | Move with the D-pad. Flick the stick to taunt. Tap **A** near the opponent to grapple or hold **A** for a strong grapple. Tap **B** to strike, hold **B** for a heavy strike, or press **A+B** together. Directions and distance select variants. |
 | Clinch | Press **A** or **B** with neutral, left/right, up or down. Start behind the opponent for a rear tie. In a strong tie, flick the stick for a special when Momentum is ready. |
 | Running | Hold **C-Down** to run. Use **B**, **A+B** or **A** for a running attack or grab. |
-| Defense | Time **L** to reverse an incoming move. **R** also reverses during an incoming attack. A missed counter briefly leaves you open. |
+| Defense | Time **L** to reverse an incoming move. **R** also reverses during an incoming attack. A missed L reversal briefly leaves you open. |
 | Ground | **B** attacks a downed opponent. **A** uses a head or leg move based on approach. Flick the stick for a ground special. **L** or **Z** covers when eligible. |
 | Finish | Land attacks and counters to build Momentum. **R** is a finisher shortcut when ready and the opponent is idle. |
+| Whips | Press **C-Down** in a grapple. Aim diagonally for a corner. **C-Left** turns a tie and **R** releases it. |
+| Ground control | **C-Left** turns or seats a downed opponent. Escape submissions with six **A** or **B** taps or crawl to the ropes. **R** releases a hold. |
+| Ring edges | **C-Up** climbs at a corner or crosses the ropes. From the apron, hold **C-Down** and press **C-Up** to step to the floor. |
+| Partner | Hold **C-Right** with **A** or **B** for an assist. |
 | On your back | Press **B** when the pin meter's marker crosses gold. You get one attempt per count. |
 | Results | **Start** rematches the current lineup. **B** returns to the roster. |
 
@@ -23,7 +27,7 @@ Local matches use Nintendo 64 controller ports 1 and 2. The CPU mode uses port 1
 ## Wrestler move sets
 
 Every wrestler must fill all 139 [move slots](moves/slots.csv), including provisional inputs.
-See [adding a wrestler](docs/movesets.md) for the template workflow, validation and playable subset.
+See [adding a wrestler](docs/movesets.md) for the template workflow, validation and complete match controls.
 
 ## Build and test
 
