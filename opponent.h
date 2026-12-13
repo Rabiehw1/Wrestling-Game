@@ -8,6 +8,8 @@ typedef struct {
     int grapple_ticks;
     int strike_ticks, run_ticks;
     float strike_z;
+    int plan, plan_ticks, plan_cool, grab_hold;
+    bool showboat, saw_down;
     int taunted;
 } CpuOpponent;
 

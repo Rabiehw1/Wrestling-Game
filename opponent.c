@@ -39,6 +39,16 @@ Input cpu_input(CpuOpponent *cpu, const Match *match, CpuLevel level)
     return cpu_input_for(cpu, match, level, 1);
 }
 
+enum { NO_PLAN, CLIMB_PLAN };
+
+// The corner pad nearest a point on the mat.
+static void nearest_pad(const Match *match, float x, float z, float *px, float *pz)
+{
+    const float r = match->config.rules->boundary - .15f;
+    *px = x < 0 ? -r : r;
+    *pz = z < 0 ? -r : r;
+}
+
 // Where the match stands for this wrestler: early feeling-out, the middle, or the closing stretch.
 typedef enum { OPENING, MIDDLE, CLOSING } MatchPhase;
 
@@ -60,8 +70,17 @@ Input cpu_input_for(CpuOpponent *cpu, const Match *match, CpuLevel level, int sl
     const int counter_chance = settings_counter(level) + (self->momentum - other->momentum) / 4 +
                                (self->fired_up ? 20 : 0) - match_condition(self) / 4;
     const CpuTuning *settings = &tuning[level];
+    // Knocking the opponent down with a big move earns a moment of showing off once they are up.
+    if (other->down && !cpu->saw_down && self->move != NO_MOVE && other->down_duration >= 84) {
+        if (phase != OPENING && roll(cpu, 100) < 45) cpu->showboat = true;
+        // After a big move, take a breath before following up.
+        if (roll(cpu, 100) < 60) cpu->think_at = match->frames + settings->decision_ticks * 4;
+    }
+    cpu->saw_down = other->down > 0;
+    if (cpu->plan_cool) --cpu->plan_cool;
     if (match->pin.cover >= 0) {
-        cpu->grapple_ticks = cpu->strike_ticks = cpu->run_ticks = 0;
+        cpu->grapple_ticks = cpu->strike_ticks = cpu->run_ticks = cpu->grab_hold = 0;
+        if (self->zone == MAT) cpu->plan = NO_PLAN;
         if (match->pin.cover == CPU_SLOT) return (Input){0};
         const int at = match->pin.ticks - match->config.rules->count_ticks;
         const KickoutWindow window = match_kickout_window(match);
@@ -100,10 +119,29 @@ Input cpu_input_for(CpuOpponent *cpu, const Match *match, CpuLevel level, int sl
     }
     if (self->state==CORNERED && self->state_ticks==175)
         return (Input){.counter=roll(cpu,100)<counter_chance};
+    if (self->zone == PERCHED) {
+        // On the top rope: a beat to play to the crowd, then dive at the opponent, or climb down.
+        const float dx = other->x - self->x, dz = other->z - self->z;
+        if (++cpu->plan_ticks > 110 || other->zone != MAT) {
+            cpu->plan = NO_PLAN;
+            return (Input){.cross = true};
+        }
+        if (cpu->plan_ticks < 14) return (Input){0};
+        if (cpu->plan_ticks == 14 && self->momentum < 70 && roll(cpu, 100) < 30) return (Input){.gesture = 1};
+        if (other->down) {
+            cpu->plan = NO_PLAN;
+            return phase == CLOSING && self->momentum >= 70 ? (Input){.finish = true} : (Input){.strike = true};
+        }
+        if (sqrtf(dx*dx + dz*dz) < 4.2f && !other->move) {
+            cpu->plan = NO_PLAN;
+            return (Input){.strike = true};
+        }
+        return (Input){0};
+    }
     if (self->zone!=MAT) return (Input){.cross=true};
     if (match->clinch.owner >= 0) {
         if (match->clinch.owner == CPU_SLOT && match->clinch.left < 46 - settings->reaction_ticks) {
-            if (!match->clinch.corner && roll(cpu,100)<17)
+            if (!match->clinch.corner && roll(cpu,100)<24)
                 return (Input){.whip=true,.x=other->x>0?1:-1,.z=roll(cpu,2)};
             // Some ties go around to the back, where the rear grapples are.
             if (!match->clinch.rear && roll(cpu,100)<15) return (Input){.change=true};
@@ -117,6 +155,30 @@ Input cpu_input_for(CpuOpponent *cpu, const Match *match, CpuLevel level, int sl
     }
     const float dx = other->x - self->x, dz = other->z - self->z;
     const float distance = sqrtf(dx*dx + dz*dz);
+    if (cpu->grab_hold) {
+        // Hold A through the catch for the strong rebound grapple.
+        if (--cpu->grab_hold && other->state == RETURNING) return (Input){.grapple_held = true};
+        cpu->grab_hold = 0;
+        return (Input){.grapple_released = true};
+    }
+    if (cpu->plan == CLIMB_PLAN) {
+        // Walk to the nearest corner and climb, unless the opponent is up before the CPU is nearly there.
+        float px, pz;
+        nearest_pad(match, self->x, self->z, &px, &pz);
+        const float cx = px - self->x, cz = pz - self->z, to_pad = sqrtf(cx*cx + cz*cz);
+        if ((!other->down && to_pad > 1.2f) || ++cpu->plan_ticks > 150) cpu->plan = NO_PLAN;
+        else if (fminf(fabsf(self->x), fabsf(self->z)) >= match->config.rules->boundary - .35f) {
+            cpu->plan_ticks = 0;
+            return (Input){.cross = true};
+        } else return (Input){.x = cx/to_pad, .z = cz/to_pad};
+    }
+    if (cpu->showboat && !other->down && !other->move) {
+        cpu->showboat = false;
+        if (self->momentum < 70) {
+            cpu->think_at = match->frames + settings->decision_ticks;
+            return (Input){.gesture = 1 + roll(cpu, 3)};
+        }
+    }
     if (cpu->run_ticks) {
         // A run ends in a strike, a running A+B, or a running grab, whichever fits the target.
         if (--cpu->run_ticks == 0 || self->zone != MAT || other->zone != MAT) cpu->run_ticks = 0;
@@ -128,13 +190,41 @@ Input cpu_input_for(CpuOpponent *cpu, const Match *match, CpuLevel level, int sl
                            .x = aim ? dx/distance : 0, .z = aim ? dz/distance : 0};
         } else return (Input){.run = true, .x = dx/distance, .z = dz/distance};
     }
+    if (other->down && other->down >= 60 && cpu->plan == NO_PLAN && !cpu->plan_cool && phase != OPENING &&
+        !other->finisher_down) {
+        float px, pz;
+        nearest_pad(match, self->x, self->z, &px, &pz);
+        const float to_pad = hypotf(px - self->x, pz - self->z), gap = hypotf(px - other->x, pz - other->z);
+        cpu->think_at = match->frames + settings->decision_ticks;
+        if (to_pad < 2.2f && gap < 4.2f && roll(cpu, 100) < 45) {
+            cpu->plan = CLIMB_PLAN;
+            cpu->plan_ticks = 0;
+            cpu->plan_cool = 60 * 20;
+            return (Input){0};
+        }
+    }
     // Cover after a big move or once the opponent is worn; an early cover is only a probe.
     if (match_can_pin(match, CPU_SLOT) &&
         (other->finisher_down || match_condition(other) >= 30 ||
-         (other->down_duration >= 90 && roll(cpu, 100) < 30)))
+         (other->down_duration >= 90 && match->frames >= cpu->think_at && roll(cpu, 100) < 30)))
         return (Input){.pin = true};
-    if (other->state==RETURNING && distance<1.6f)
-        return (Input){.grapple=true};
+    if (other->state==RETURNING && distance<1.6f) {
+        // Meet the rebound with a strike, a quick or held catch, or the special when the meter is full.
+        const int pick = roll(cpu, 100);
+        if (self->momentum >= 70 && pick < 15) return (Input){.finish = true};
+        if (pick < 45) return (Input){.strike = true};
+        if (pick < 70) {
+            cpu->grab_hold = 13;
+            return (Input){.grapple = true, .grapple_held = true};
+        }
+        return (Input){.grapple = true};
+    }
+    // When the opponent is stuck in the corner, sometimes charge in from across the ring.
+    if (other->state == CORNERED && distance > 1.9f && match->frames >= cpu->think_at && roll(cpu, 100) < 50) {
+        cpu->think_at = match->frames + settings->decision_ticks;
+        cpu->run_ticks = 75;
+        return (Input){.run = true, .x = dx/distance, .z = dz/distance};
+    }
     if (other->zone==FLOOR_ZONE && fmaxf(fabsf(self->x),fabsf(self->z))>2.60f)
         return (Input){.strike=true};
     if (other->zone==APRON_EDGE && distance<1.65f)
@@ -157,7 +247,7 @@ Input cpu_input_for(CpuOpponent *cpu, const Match *match, CpuLevel level, int sl
     // Play to the crowd now and then while the opponent is out of reach,
     // Below a full meter, so a taunt never spends the Momentum saved for the finisher.
     if (match->frames >= cpu->think_at && !other->down && distance > 1.7f && phase != OPENING &&
-        self->momentum < 70 && roll(cpu, 100) < 20) {
+        self->momentum < 70 && roll(cpu, 100) < 8) {
         cpu->think_at = match->frames + settings->decision_ticks * 2;
         return (Input){.gesture = 1 + roll(cpu, 3)};
     }
@@ -191,12 +281,12 @@ Input cpu_input_for(CpuOpponent *cpu, const Match *match, CpuLevel level, int sl
     }
     // Anything bigger than a jab gets a moment of set-up before the next decision.
     const int pick = roll(cpu, 100);
-    if (pick < 30) cpu->think_at += settings->decision_ticks / 2;
-    if (pick < 6) {
+    if (pick < 15) cpu->think_at += settings->decision_ticks;
+    if (pick < 3) {
         cpu->strike_ticks = STRONG_STRIKE_HOLD;
         cpu->strike_z = roll(cpu, 2) ? .6f : 0;
         return (Input){.strike = true, .strike_held = true};
     }
-    if (pick < 12) return (Input){.strike = true, .grapple = true};
-    return (Input){.strike = true, .x = pick < 30 ? (roll(cpu, 2) ? .6f : -.6f) : 0};
+    if (pick < 6) return (Input){.strike = true, .grapple = true};
+    return (Input){.strike = true, .x = pick < 15 ? (roll(cpu, 2) ? .6f : -.6f) : 0};
 }
