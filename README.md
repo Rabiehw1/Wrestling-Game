@@ -19,7 +19,7 @@ An original 3D Nintendo 64 wrestling game. Pick Volt Mercer, Atlas Cinder, Relam
 | Ground control | **C-Left** turns or seats a downed opponent. Escape submissions with six **A** or **B** taps or crawl to the ropes. **R** releases a hold. |
 | Ring edges | **C-Up** climbs at a corner or crosses the ropes. From the apron, hold **C-Down** and press **C-Up** to step to the floor. |
 | Partner | Hold **C-Right** with **A** or **B** for an assist. |
-| On your back | Press **B** when the pin meter's marker crosses gold. An early press leaves the window open. A fresh defender automatically escapes a non-finisher cover after one count. |
+| On your back | Press **B** once when the pin meter's marker crosses gold. A press before or after gold uses up that count's kickout, so wait for the next count. A fresh defender automatically escapes a non-finisher cover after one count. |
 | Results | **Start** rematches the current lineup. **B** returns to the roster. |
 
 Local matches use Nintendo 64 controller ports 1 and 2. The CPU mode uses port 1. Each wrestler's HUD shows Momentum and damage to the head, arms, body, and legs. Leg damage slows movement and arm damage makes grapples harder to hold.

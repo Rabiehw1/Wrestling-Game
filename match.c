@@ -155,7 +155,8 @@ static unsigned update_pin(Match *match, const Input input[FIGHTERS])
     const bool in_window = phase >= window.first && phase <= window.last;
     // Nobody stays down for three early in a match; a finisher only wins once the body has been worn down.
     const bool fresh = match_condition(w) < (w->finisher_down ? FINISH_CONDITION : PIN_CONDITION);
-    // An early press must not consume the count before the timing bar reaches gold.
+    // One try per count: a press outside the gold window uses up that count's kickout,
+    // so tapping B cannot find the window by chance.
     if ((fresh && pin->ticks==rules->count_ticks+8) ||
         (input[defender].strike && in_window && !pin->attempted)) {
         w->down = 19;
@@ -169,7 +170,7 @@ static unsigned update_pin(Match *match, const Input input[FIGHTERS])
         *pin = (Pin){.cover = -1};
         return MATCH_KICKOUT;
     }
-    if (input[defender].strike && phase>window.last) pin->attempted=true;
+    if (input[defender].strike && !in_window) pin->attempted=true;
     ++pin->ticks;
     if (pin->ticks == rules->pin_counts * rules->count_ticks) {
         match->result.winner = pin->cover;

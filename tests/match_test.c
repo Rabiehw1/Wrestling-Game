@@ -181,12 +181,15 @@ static void finish_pin_and_rematch(void)
         const KickoutWindow window = match_kickout_window(&match);
         const int count = match.config.rules->count_ticks;
         assert(match.pin.width < 25);
+        // A press before gold uses up this count's kickout, even if the next press lands in gold.
         step(&match, 1, (Input){.strike = true});
-        assert(!match.pin.attempted && match.pin.cover == 0);
-        wait(&match, window.first - 2);
-        step(&match, 1, (Input){.strike = true});
+        assert(match.pin.attempted && match.pin.cover == 0);
+        wait(&match, window.first - match.pin.ticks);
+        assert(!(step(&match, 1, (Input){.strike = true}) & MATCH_KICKOUT));
         assert(match.pin.cover == 0);
-        wait(&match, count - match.pin.ticks + window.first);
+        // The next count gives a fresh try.
+        wait(&match, count - match.pin.ticks % count);
+        wait(&match, window.first - match.pin.ticks % count);
         assert(step(&match, 1, (Input){.strike = true}) == MATCH_KICKOUT);
         assert(match.pin.cover < 0 && match.result.winner < 0);
         assert(!match_can_pin(&match, 0));
