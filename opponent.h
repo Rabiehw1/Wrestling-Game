@@ -6,6 +6,8 @@ typedef struct {
     uint32_t random;
     unsigned think_at;
     int grapple_ticks;
+    int strike_ticks, run_ticks;
+    float strike_z;
     int taunted;
 } CpuOpponent;
 
