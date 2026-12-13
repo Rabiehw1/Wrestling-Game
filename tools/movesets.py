@@ -90,6 +90,11 @@ def load(root):
                 if ctx == "FRONT_STRONG" and s["command"] == "SPECIAL":
                     require(action in actions, f"{name}: expected a finisher")
             profiles[name][i] = action
+        # A signature is earned with Momentum, so it may not also sit on a free button.
+        special = [i for i in entries if (slots[i]["context"], slots[i]["command"]) == ("FRONT_STRONG", "SPECIAL")]
+        for i in special:
+            again = sorted(j for j, a in profiles[name].items() if a == profiles[name][i] and j != i)
+            require(not again, f"{name}: signature {profiles[name][i]} also on slot {', '.join(map(str, again))}")
     for name in ["blaze","thunder"] + [v["profile"] for v in roster.values()]:
         require(name in profiles, f"missing profile {name}")
     return slots, actions, roster, profiles

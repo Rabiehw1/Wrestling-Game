@@ -50,6 +50,12 @@ class RequiredMoves(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compile_tables(self.root)
 
+    def test_signature_stays_on_its_own_button(self):
+        thunder = self.root / 'wrestlers' / 'thunder.csv'
+        self.change(thunder, 16, 1, 'ThunderFall')
+        with self.assertRaisesRegex(ValueError, 'signature ThunderFall also on slot 16'):
+            load(self.root)
+
     def test_duplicate_binding(self):
         self.change(self.root / 'slots.csv', 2, 2, 'A')
         with self.assertRaisesRegex(ValueError, 'duplicate binding'):
