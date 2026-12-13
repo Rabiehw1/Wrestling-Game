@@ -146,6 +146,12 @@ def compile_tables(root):
         beat = next((events[k] for k in ("contact","land","lock","cover","return","send","hook","kneel","escape","pose","evade","foot") if k in events),None)
         impact = (int(beat)*60+12)//24 if beat else 0
         duration = (int(entry["frames"])*60+12)//24
+        # Captured impact frames in the refined 24 Hz takes.
+        refined = {"HighArc": (70,117), "VerticalSuplex": (45,92), "ThunderFall": (57,83),
+                   "HipToss": (25,48), "BackDrop": (37,84), "BodyBlow": (11,30)}
+        if action in refined and ctx in ("FRONT_QUICK","FRONT_STRONG","REAR_QUICK","REAR_STRONG"):
+            hit, length = refined[action]
+            impact, duration = (hit*60+12)//24, (length*60+12)//24
         require(impact < duration, f"bad timing for {action}")
         strong = ctx.endswith("_STRONG")
         standing = ctx in ("STANDING","STANDING_CLOSE","STANDING_FAR")
@@ -177,6 +183,8 @@ def compile_tables(root):
         outcome = entry["states"].split(">")[-1].split("+")[-1].strip()
         landing = "PRONE" if outcome == "FaceDown" else "SEATED" if outcome in ("Seated","Kneeling") else "SUPINE"
         flags = f".context = CTX_{ctx}, .landing = {landing}"
+        if tie:
+            flags += f", .pair = PAIR_{action}"
         if "lock" in events:
             flags += ", .submission = true"
         if "hook" in events:
@@ -188,18 +196,24 @@ def compile_tables(root):
         heavy = strong or running or ctx == "STANDING" or pos in ("ASSIST_MOVE", "DIVE_MOVE")
         wear = 38 if special else 24 if heavy else 14 if tie else 10
         down = 125 if special else 84 if heavy or 'land' in events else 0
+        # The tier changes damage, but a rib punch still ends in a standing sell.
+        if outcome == "Dazed" and tie:
+            down = 0
         if ground:
             down = 60
         elif landing != "SUPINE":
             down = max(down, 110)
         if pose:
             down = 0
+        if tie and down:
+            down = max(down, duration-impact+64)
+        stagger = 0 if down else max(16, duration-impact+6) if tie else 16
         cost = 70 if special else 0
         reach = 1.85 if pos in ("RING_MOVE","ASSIST_MOVE","DIVE_MOVE","RETURN_MOVE") else 1.62 if running else 1.43
         defs.append(f'    [{code}] = {{.name = "{label}", .animation = ANIM_{anim}, .position = {pos}, '
                     f'.tier = {"STRONG" if strong else "QUICK"}_GRAPPLE, .reach = {reach}f, .cost = {cost}, '
                     f'{flags}, .timing = {{{impact}, {duration}, {max(1,impact//3)}}}, '
-                    f'.effect = {{{target}, {wear if active else 0}, {0 if special or not active else 14}, {0 if down else 16}, {down}}}}},')
+                    f'.effect = {{{target}, {wear if active else 0}, {0 if special or not active else 14}, {stagger}, {down}}}}},')
     return {"move_types.h":header,"move_ids.inc":[f"    {x}," for x in variants.values()],
             "move_sets.inc":tables,"move_defs.inc":defs}
 

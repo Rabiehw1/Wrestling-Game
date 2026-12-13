@@ -1,4 +1,6 @@
 #include "fighter_mesh.h"
+#include <stdio.h>
+#include <assert.h>
 
 #define COLOR(r,g,b) RGBA32(r,g,b,255)
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
@@ -572,18 +574,25 @@ static void rig_clip(Frame bones[RIG_BONES],const Frame *world,RelampagoClip cli
     }
 }
 
+static void draw_relampago(const Frame *bones,bool entrance);
+
 void relampago_mesh_draw(V3 origin,float heading,const FighterPose *pose,RelampagoClip clip,float phase)
 {
     const Frame world=frame_at(origin,v3(1,1,1),heading,0);
     Frame bones[RIG_BONES];
     if (clip==RELAMPAGO_PROCEDURAL) rig_pose(bones,&world,pose);
     else rig_clip(bones,&world,clip,phase);
+    draw_relampago(bones,pose->entrance);
+}
+
+static void draw_relampago(const Frame *bones,bool entrance)
+{
 
     BodyBinding light[RIG_BONES];
     for (int i=0; i<RIG_BONES; ++i) light[i]=bind_part(bones[i],bones[i]);
     static SceneVertex vertices[RIG_MAX_VERTICES];
-    const RigPart *parts=pose->entrance?relampago_parts:relampago_match_parts;
-    const int count=pose->entrance?COUNT(relampago_parts):COUNT(relampago_match_parts);
+    const RigPart *parts=entrance?relampago_parts:relampago_match_parts;
+    const int count=entrance?COUNT(relampago_parts):COUNT(relampago_match_parts);
     for (int part=0; part<count; ++part) {
         const RigPart *group=&parts[part];
         for (int i=0; i<group->vertex_count; ++i) {
@@ -614,11 +623,18 @@ typedef struct {
 
 #include "assets/v17_mesh.inc"
 
+static void draw_kit(FighterModel model,const Frame *bones);
+
 void kit_mesh_draw(FighterModel model,V3 origin,float heading,const FighterPose *pose)
 {
     const Frame world=frame_at(origin,v3(1,1,1),heading,0);
     Frame bones[RIG_BONES];
     rig_pose(bones,&world,pose);
+    draw_kit(model,bones);
+}
+
+static void draw_kit(FighterModel model,const Frame *bones)
+{
     BodyBinding light[RIG_BONES];
     for (int i=0; i<RIG_BONES; ++i) light[i]=bind_part(bones[i],bones[i]);
 
@@ -637,4 +653,66 @@ void kit_mesh_draw(FighterModel model,V3 origin,float heading,const FighterPose 
         }
         scene_indexed(vertices,group->vertex_count,group->faces,group->face_count,group->material,group->color);
     }
+}
+
+// The older body meshes store limb vertices in segment-local coordinates.
+static void draw_recorded_body(FighterModel model,const Frame *bones)
+{
+    const Appearance *a=&appearances[model];
+    const Frame identity=frame_at(v3(0,0,0),v3(1,1,1),0,0);
+    BodyBinding frames[BONE_COUNT];
+    frames[BONE_BODY]=bind_part(bones[RIG_SPINE],bones[RIG_SPINE]);
+    for (int i=0;i<2;++i) {
+        const int arm=i?RIG_ARM_R:RIG_ARM_L, leg=i?RIG_THIGH_R:RIG_THIGH_L;
+        const FighterSide side={.shoulder=rig_center(arm),.elbow=rig_center(arm+1),.wrist=rig_center(arm+2),
+                               .hip=rig_center(leg),.knee=rig_center(leg+1),.ankle=rig_center(leg+2)};
+        BodyBinding *limb=&frames[i?BONE_UPPER_ARM_R:BONE_UPPER_ARM_L];
+        bind_side(limb,&identity,&identity,&side);
+        const int links[]={arm,arm+1,arm+1,arm+2,leg,leg+1,leg+1,leg+2};
+        for (int j=0;j<8;++j) {
+            Frame geometry=compose_frame(&bones[links[j]],&limb[j].geometry);
+            limb[j]=bind_part(geometry,geometry);
+        }
+    }
+    for (int i=0;i<COUNT(match_body_chunks);++i) {
+        const ImportedChunk *mesh=&match_body_chunks[i];
+        draw_body_chunk(mesh,&frames[mesh->bone],coating(mesh->paint,model,a));
+    }
+    head(&bones[RIG_HEAD],a,FIGHTING);
+}
+
+typedef int16_t RecordedFrame[2][RIG_BONES][12];
+
+V3 recorded_mesh_draw(FighterModel model,PairId id,int role,float frame,V3 origin,float heading)
+{
+    // Two adjacent samples for both wrestlers fit in 1536 bytes.
+    static RecordedFrame samples[2] __attribute__((aligned(16)));
+    static int file=-1, cached=-1;
+    if (file<0) file=dfs_open("/pairs.bin");
+    const PairDef *p=&pair_defs[id];
+    frame=clampf(frame,0,p->frames-1);
+    const int index=(int)fminf(frame,p->frames-2);
+    const int offset=p->offset+index*sizeof(RecordedFrame);
+    if (offset!=cached) {
+        int status=dfs_seek(file,offset,SEEK_SET);
+        int bytes=dfs_read(samples,1,sizeof(samples),file);
+        assert(status==DFS_ESUCCESS && bytes==sizeof(samples));
+        if (status!=DFS_ESUCCESS || bytes!=sizeof(samples)) return origin;
+        cached=offset;
+    }
+    const Frame world=frame_at(origin,v3(1,1,1),heading,0);
+    Frame bones[RIG_BONES];
+    for (int j=0;j<RIG_BONES;++j) {
+        float m[12];
+        for (int k=0;k<12;++k) {
+            int a=samples[0][role][j][k], b=samples[1][role][j][k];
+            m[k]=(a+(frame-index)*(b-a))*rig_unit;
+        }
+        Frame local={v3(m[3],m[7],m[11]),v3(m[0],m[4],m[8]),v3(m[1],m[5],m[9]),v3(m[2],m[6],m[10])};
+        bones[j]=compose_frame(&world,&local);
+    }
+    if (model==BLAZE_MODEL || model==THUNDER_MODEL) draw_kit(model,bones);
+    else if (model==RELAMPAGO_MODEL) draw_relampago(bones,false);
+    else draw_recorded_body(model,bones);
+    return point(&bones[RIG_PELVIS],rig_center(RIG_PELVIS));
 }

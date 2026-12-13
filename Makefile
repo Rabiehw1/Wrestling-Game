@@ -25,7 +25,11 @@ SAMPLES := $(patsubst assets/%.pcm,$(N64_MKDFS_ROOT)/%.pcm,$(wildcard assets/*.p
 $(SOURCES:%.c=$(BUILD_DIR)/%.o): $(MOVE_TABLES)
 all: wrestling-game.z64
 $(BUILD_DIR)/wrestling-game.elf: $(SOURCES:%.c=$(BUILD_DIR)/%.o)
-$(BUILD_DIR)/wrestling-game.dfs: $(SPRITES) $(SAMPLES)
+$(BUILD_DIR)/wrestling-game.dfs: $(SPRITES) $(SAMPLES) $(N64_MKDFS_ROOT)/pairs.bin
+
+$(N64_MKDFS_ROOT)/pairs.bin: assets/pairs.bin
+	@mkdir -p $(dir $@)
+	cp "$<" "$@"
 wrestling-game.z64: N64_ROM_TITLE = "Wrestling Game"
 wrestling-game.z64: $(BUILD_DIR)/wrestling-game.dfs
 
@@ -48,10 +52,10 @@ test: $(HOST_TEST) $(RING_TEST)
 	./$(HOST_TEST)
 	./$(RING_TEST)
 
-$(RING_TEST): $(MOVE_TABLES) tests/ring_test.c match.c ring_states.inc moves.c match.h
+$(RING_TEST): $(MOVE_TABLES) tests/ring_test.c match.c ring_states.inc moves.c assets/pairs.inc match.h
 	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/ring_test.c match.c moves.c -lm -o "$@"
 
-$(HOST_TEST): $(MOVE_TABLES) tests/match_test.c match.c ring_states.inc moves.c opponent.c match.h opponent.h
+$(HOST_TEST): $(MOVE_TABLES) tests/match_test.c match.c ring_states.inc moves.c assets/pairs.inc opponent.c match.h opponent.h
 	@mkdir -p $(dir $@)
 	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/match_test.c match.c moves.c opponent.c -lm -o "$@"
 

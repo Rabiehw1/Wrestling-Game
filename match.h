@@ -35,8 +35,22 @@ typedef struct {
 typedef enum { SUPINE, PRONE, SEATED } GroundPose;
 typedef enum { MAT, APRON_EDGE, FLOOR_ZONE, PERCHED } RingZone;
 typedef enum { FREE, WHIPPED, RETURNING, CORNERED, HANGING, SELF_RETURN, CAUGHT } RingState;
+typedef enum {
+    PAIR_NONE,
+#define PAIR(name, ...) PAIR_##name,
+#include "assets/pairs.inc"
+#undef PAIR
+    PAIR_COUNT
+} PairId;
+typedef struct {
+    unsigned offset, frames;
+    float ax,az,bx,bz,facing,min_x,min_z,max_x,max_z;
+} PairDef;
+extern const PairDef pair_defs[PAIR_COUNT];
+
 typedef struct {
     const char *name;
+    PairId pair;
     MoveAnimation animation;
     MovePosition position;
     GrappleTier tier;
@@ -89,6 +103,9 @@ typedef struct {
     int momentum, wear[BODY_PARTS];
     int stagger, down, down_duration, recoil, charge;
     bool finisher_down;
+    bool landed;
+    PairId playing;
+    float stage_x,stage_z,stage_angle;
     MoveId move;
     int age;
     QueuedAction queued;
@@ -158,6 +175,7 @@ typedef enum {
 
 void match_start(Match *match, MatchConfig config);
 unsigned match_update(Match *match, const Input input[FIGHTERS]);
+int match_damage(const Wrestler *w);
 bool match_can_pin(const Match *match, int player);
 bool match_counter_open(const Match *match, int defender);
 bool match_attack_reaches(const Match *match, int attacker);

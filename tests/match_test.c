@@ -179,8 +179,8 @@ static void finish_pin_and_rematch(void)
         const int count = match.config.rules->count_ticks;
         assert(match.pin.width < 25);
         step(&match, 1, (Input){.strike = true});
-        assert(match.pin.attempted && match.pin.cover == 0);
-        wait(&match, window.first - 1);
+        assert(!match.pin.attempted && match.pin.cover == 0);
+        wait(&match, window.first - 2);
         step(&match, 1, (Input){.strike = true});
         assert(match.pin.cover == 0);
         wait(&match, count - match.pin.ticks + window.first);
@@ -189,8 +189,10 @@ static void finish_pin_and_rematch(void)
         assert(!match_can_pin(&match, 0));
 
         wait(&match, 25);
+        // A throw can leave the wrestlers outside tie-up range. Reset for the next pin fixture.
+        w->x=-.43f; w->z=0; other->x=.43f; other->z=0; other->angle=3.14159265f;
         open_clinch(&match, 0, STRONG_GRAPPLE);
-        step(&match, 0, (Input){.strike = true});
+        step(&match, 0, (Input){.strike = true, .z = model==THUNDER_MODEL});
         wait(&match, moves[w->move].timing.duration);
         step(&match, 0, (Input){.pin = true});
         assert(match.pin.cover == 0);
@@ -339,6 +341,44 @@ static void singles_routes(void)
     }
 }
 
+static void opening_exchanges(void)
+{
+    Match m=nearby(BLAZE_MODEL,THUNDER_MODEL);
+    Wrestler *a=&m.wrestler[0], *b=&m.wrestler[1];
+    open_clinch(&m,1,STRONG_GRAPPLE);
+    step(&m,1,(Input){.strike=true});
+    assert(b->playing==PAIR_BodyBlow);
+    wait(&m,moves[b->move].timing.contact);
+    assert(a->wear[TORSO]>0 && a->stagger && !a->down && !match_can_pin(&m,1));
+
+    m=nearby(BLAZE_MODEL,VOLT_MODEL);
+    open_clinch(&m,1,STRONG_GRAPPLE);
+    step(&m,1,(Input){.strike=true,.x=1});
+    assert(b->move==SHOULDER_THROW && b->playing==PAIR_HipToss);
+    wait(&m,moves[SHOULDER_THROW].timing.duration);
+    assert(a->landed && a->down && match_can_pin(&m,1));
+    CpuOpponent cpu;
+    cpu_start(&cpu,91);
+    assert(!cpu_input(&cpu,&m,HARD_CPU).pin);
+    step(&m,1,(Input){.pin=true});
+    assert(m.pin.cover==1);
+    assert(wait(&m,m.config.rules->count_ticks+9) & MATCH_KICKOUT);
+    assert(m.pin.cover<0 && m.result.winner<0);
+
+    for (int i=0;i<2;++i) {
+        m=nearby(i?THUNDER_MODEL:BLAZE_MODEL,i?BLAZE_MODEL:THUNDER_MODEL);
+        open_clinch(&m,0,STRONG_GRAPPLE);
+        a->momentum=100;
+        step(&m,0,(Input){.gesture=1});
+        assert(a->playing==(i?PAIR_ThunderFall:PAIR_HighArc));
+        wait(&m,moves[a->move].timing.contact-1);
+        assert(!b->down && !match_damage(b));
+        assert(wait(&m,1)&MATCH_SLAM);
+        assert(b->landed && b->down && b->finisher_down);
+        wait(&m,moves[a->move].timing.duration-a->age);
+        assert(!a->playing && match_can_pin(&m,0));
+    }
+}
 int main(void)
 {
     complete_move_sets();
@@ -348,6 +388,7 @@ int main(void)
     grapples_and_wear();
     pressure_and_counters();
     finish_pin_and_rematch();
+    opening_exchanges();
     cpu_finishes();
     puts("Singles match regression tests passed");
     return 0;

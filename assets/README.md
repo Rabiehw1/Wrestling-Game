@@ -29,3 +29,7 @@ Matches use lighter models generated from the baked originals. The entrance mode
 ## Blaze and Thunder
 
 The supplied Blaze-V17.glb and Thunder-V17.glb provide the 1,800-triangle meshes, UVs and colors. Run `python3 tools/import_v17.py /path/to/out` with NumPy and Pillow to regenerate the checked-in C data, portraits and textures. Normal builds need only the generated assets. The shared 16-joint rig binds each group of fingers to its palm. Each RGBA16 texture occupies at most 4 KiB of texture memory. The music generator includes both entrance themes. Runtime music loading retains up to two tracks for crossfades.
+
+## Paired motion
+
+Run `python3 tools/bake_pairs.py PATH` with the original v9, v13 and v17 directories under PATH. The script takes the Body Blow, holds, rises and other standard tracks from v9, Hip Toss and Back Drop from v13, and High Arc and Thunder Fall from the v17 Exchange. It also connects the bridge to Back Rise for three throws. The checked-in pairs.bin and pairs.inc must be updated together. Each sample has two actors with 16 affine transforms stored in big-endian signed fixed point at 4096 units per meter. The renderer reads two samples per pair into a 1536-byte buffer.

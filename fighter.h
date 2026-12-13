@@ -10,3 +10,4 @@ typedef struct { FighterAction action; float lift, phase, time; } FighterDirecti
 
 void fighter_draw(const Wrestler *w, FighterModel model, FighterDirection direction);
 void referee_draw(float x, float z, float time, int count);
+bool recorded_draw(const Match *m,int i);

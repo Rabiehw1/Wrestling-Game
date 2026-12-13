@@ -396,3 +396,94 @@ void referee_draw(float x, float z, float time, int count)
     }
     fighter_mesh_draw(REFEREE_MODEL,v3(x,0,z),2.0f,&pose);
 }
+// Match contact and the recorded impact must coincide even for native moves
+// with shorter startup and recovery times.
+static float pair_time(const Wrestler *w)
+{
+    const MoveTiming t=moves[w->move].timing;
+    const float last=pair_defs[w->playing].frames-1;
+    float hit=t.contact*.4f;
+    switch (w->playing) {
+    case PAIR_HighArc: hit=70; break;
+    case PAIR_ThunderFall: hit=57; break;
+    case PAIR_HipToss: hit=25; break;
+    case PAIR_BackDrop: hit=37; break;
+    default: break;
+    }
+    if (w->age<=t.contact) return hit*w->age/t.contact;
+    return hit+(last-hit)*(w->age-t.contact)/(t.duration-t.contact);
+}
+
+bool recorded_draw(const Match *m,int i)
+{
+    const Wrestler *w=&m->wrestler[i];
+    FighterModel model=m->config.lineup[i];
+    if (m->result.winner>=0 || w->zone!=MAT || m->hold.owner>=0) return false;
+    int lead=m->pin.cover;
+    PairId id=PAIR_NONE;
+    float frame=0,angle=0;
+    V3 anchor=v3(0,0,0);
+    if (lead>=0) {
+        const Wrestler *down=&m->wrestler[1-lead];
+        id=PAIR_CountHold;
+        angle=down->angle+pi;
+        anchor=v3(down->x,0,down->z);
+        const int count=m->config.rules->count_ticks;
+        if (m->pin.ticks<count) {
+            id=PAIR_Cover;
+            frame=(pair_defs[id].frames-1)*m->pin.ticks/(float)count;
+            if (i==lead) {
+                // Enter the cover from the attacker's actual position.
+                const float approach=1-ease(m->pin.ticks/(float)count*1.5f);
+                float c=cosf(angle),s=sinf(angle);
+                anchor.x+=(w->x-down->x-.426f*c+.854f*s)*approach;
+                anchor.z+=(w->z-down->z-.426f*s-.854f*c)*approach;
+            }
+        } else frame=30.0f*(m->pin.ticks%count)/count;
+    } else {
+        for (int j=0;j<2;++j) {
+            const Wrestler *a=&m->wrestler[j];
+            if (!a->playing) continue;
+            lead=j;
+            id=a->playing;
+            angle=a->stage_angle;
+            anchor=v3(a->stage_x,0,a->stage_z);
+            frame=pair_time(a);
+            break;
+        }
+        if (!id && m->clinch.owner<0) {
+            for (int j=0;j<2;++j) {
+                const Wrestler *a=&m->wrestler[j], *b=&m->wrestler[1-j];
+                if ((a->move!=QUICK_TIE_UP && a->move!=STRONG_TIE_UP) ||
+                    b->move || b->walk>.12f || b->state!=FREE || !match_attack_reaches(m,j)) continue;
+                angle=atan2f(b->z-a->z,b->x-a->x);
+                if (cosf(angle-b->angle)>.35f) continue;
+                lead=j;
+                id=a->move==QUICK_TIE_UP?PAIR_QuickTie:PAIR_PowerTie;
+                frame=(pair_defs[id].frames-1)*a->age/(float)moves[a->move].timing.contact;
+                anchor=v3((a->x+b->x)*.5f,0,(a->z+b->z)*.5f);
+                break;
+            }
+        }
+        if (!id && m->clinch.owner>=0 && !m->clinch.rear && !m->clinch.corner &&
+            !m->wrestler[m->clinch.owner].move) {
+            lead=m->clinch.owner;
+            const Wrestler *a=&m->wrestler[lead], *b=&m->wrestler[1-lead];
+            angle=atan2f(b->z-a->z,b->x-a->x);
+            anchor=v3((a->x+b->x)*.5f,0,(a->z+b->z)*.5f);
+            id=PAIR_TiePressure;
+            frame=(m->frames%90)*.4f;
+        }
+        if (!id && w->down && w->landed && w->ground!=SEATED) {
+            lead=i;
+            id=w->ground==PRONE?PAIR_ProneRise:PAIR_BackRise;
+            angle=w->angle+(w->ground==PRONE?pi:0);
+            anchor=v3(w->x,0,w->z);
+            frame=36*clampf(1-w->down/48.0f,0,1);
+        }
+    }
+    if (!id) return false;
+    V3 pelvis=recorded_mesh_draw(model,id,i!=lead,frame,anchor,angle);
+    shadow(pelvis.x,pelvis.z,angle,0,model==ATLAS_MODEL);
+    return true;
+}

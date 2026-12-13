@@ -24,3 +24,4 @@ typedef struct {
 void fighter_mesh_draw(FighterModel model, V3 origin, float heading, const FighterPose *pose);
 void relampago_mesh_draw(V3 origin, float heading, const FighterPose *pose, RelampagoClip clip, float phase);
 void kit_mesh_draw(FighterModel model,V3 origin,float heading,const FighterPose *pose);
+V3 recorded_mesh_draw(FighterModel model,PairId id,int role,float frame,V3 origin,float heading);

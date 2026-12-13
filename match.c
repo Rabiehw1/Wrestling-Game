@@ -43,6 +43,7 @@ static void move_to(Wrestler *w, float x, float z, const MatchRules *rules)
 
 static void set_move(Wrestler *w, MoveId id)
 {
+    w->playing=PAIR_NONE;
     w->move = id;
     w->grab_ticks=0;
     w->assisting=false;
@@ -76,13 +77,20 @@ int match_hold_ticks(const Wrestler *w)
     return STRONG_GRAPPLE_HOLD + w->wear[ARMS] / 13;
 }
 
+int match_damage(const Wrestler *w)
+{
+    int total=0;
+    for (int i=0;i<BODY_PARTS;++i) total+=w->wear[i];
+    return total;
+}
+
 bool match_can_pin(const Match *match, int player)
 {
     const Wrestler *w = &match->wrestler[player], *other = &match->wrestler[1-player];
     return match->hold.owner<0 && w->zone==MAT && other->zone==MAT &&
            other->ground==SUPINE && w->state==FREE && match->clinch.owner < 0 && standing(w) && w->move == NO_MOVE && !w->charge &&
            other->down > 19 && other->down_duration - other->down >= PIN_SETTLE_TICKS &&
-           within(w, other, pin_reach);
+           within(w, other, other->landed ? 1.53f : pin_reach);
 }
 
 KickoutWindow match_kickout_window(const Match *match)
@@ -98,20 +106,22 @@ static unsigned update_pin(Match *match, const Input input[FIGHTERS])
     const int defender = 1 - pin->cover;
     const int phase = pin->ticks % rules->count_ticks;
     if (phase == 0) pin->attempted = false;
-    if (input[defender].strike && !pin->attempted) {
-        pin->attempted = true;
-        const KickoutWindow window = match_kickout_window(match);
-        if (phase >= window.first && phase <= window.last) {
-            Wrestler *w = &match->wrestler[defender];
-            w->down = 19;
-            w->down_duration = 38;
-            w->momentum = clamp_int(w->momentum + 12, 0, MOMENTUM_LIMIT);
-            set_cue(w, KICKED_OUT);
-            match->wrestler[pin->cover].stagger = 19;
-            *pin = (Pin){.cover = -1};
-            return MATCH_KICKOUT;
-        }
+    Wrestler *w = &match->wrestler[defender];
+    const KickoutWindow window = match_kickout_window(match);
+    const bool in_window = phase >= window.first && phase <= window.last;
+    const bool fresh = !w->finisher_down && match_damage(w)<55;
+    // An early press must not consume the count before the timing bar reaches gold.
+    if ((fresh && pin->ticks==rules->count_ticks+8) ||
+        (input[defender].strike && in_window && !pin->attempted)) {
+        w->down = 19;
+        w->down_duration = 38;
+        w->momentum = clamp_int(w->momentum + 12, 0, MOMENTUM_LIMIT);
+        set_cue(w, KICKED_OUT);
+        match->wrestler[pin->cover].stagger = 19;
+        *pin = (Pin){.cover = -1};
+        return MATCH_KICKOUT;
     }
+    if (input[defender].strike && phase>window.last) pin->attempted=true;
     ++pin->ticks;
     if (pin->ticks == rules->pin_counts * rules->count_ticks) {
         match->result.winner = pin->cover;
@@ -173,7 +183,7 @@ static void advance_wrestler(Wrestler *w, const Input *input, bool tied)
     queue_action(w, input, tied);
     if (w->move != NO_MOVE && ++w->age >= moves[w->move].timing.duration) set_move(w, NO_MOVE);
     if (w->stagger) --w->stagger;
-    if (w->down && !--w->down) w->ground=SUPINE;
+    if (w->down && !--w->down) { w->ground=SUPINE; w->landed=false; }
     if (w->recoil) --w->recoil;
     if (w->cue_left) --w->cue_left;
     w->walk *= .78f;
@@ -212,7 +222,7 @@ static void walk(Wrestler *w, const Input *input, const MatchRules *rules)
 static void separate(Match *match)
 {
     Wrestler *a = &match->wrestler[0], *b = &match->wrestler[1];
-    if (match->clinch.owner >= 0 || a->down || b->down ||
+    if (match->clinch.owner >= 0 || a->down || b->down || a->playing || b->playing ||
         a->zone!=MAT || b->zone!=MAT || a->state!=FREE || b->state!=FREE ||
         moves[a->move].position==DIVE_MOVE || moves[b->move].position==DIVE_MOVE) return;
     float dx = b->x - a->x, dz = b->z - a->z;
@@ -434,6 +444,45 @@ static void establish_clinch(Match *match, int player, GrappleTier tier)
     };
 }
 
+// Reserve both actors until contact. Use one origin for their authored root motion.
+static void start_pair(Match *m,int i)
+{
+    Wrestler *a=&m->wrestler[i], *b=&m->wrestler[1-i];
+    const Move *move=&moves[a->move];
+    if (!move->pair || a->playing || a->age || a->zone!=MAT || b->zone!=MAT) return;
+    if (m->clinch.owner!=i) {
+        if (!move->cost || m->clinch.owner>=0 || b->move || b->down || !match_attack_reaches(m,i)) return;
+        m->clinch=(Clinch){.owner=i,.left=CLINCH_TICKS,.tier=STRONG_GRAPPLE};
+    }
+    a->playing=move->pair;
+    a->stage_angle=atan2f(b->z-a->z,b->x-a->x);
+    const PairDef *p=&pair_defs[a->playing];
+    float c=cosf(a->stage_angle),s=sinf(a->stage_angle);
+    float x=(p->min_x+p->max_x)*.5f, z=(p->min_z+p->max_z)*.5f;
+    float dx=(p->max_x-p->min_x)*.5f, dz=(p->max_z-p->min_z)*.5f;
+    float u=c*x-s*z,v=s*x+c*z;
+    float limit=m->config.rules->boundary;
+    float lx=fmaxf(0,limit-fabsf(c)*dx-fabsf(s)*dz);
+    float lz=fmaxf(0,limit-fabsf(s)*dx-fabsf(c)*dz);
+    a->stage_x=clampf((a->x+b->x)*.5f+u,-lx,lx)-u;
+    a->stage_z=clampf((a->z+b->z)*.5f+v,-lz,lz)-v;
+    b->charge=b->strike_ticks=b->grab_ticks=0;
+    b->queued=ACTION_NONE;
+}
+
+static void land_pair(Match *m,Wrestler *a,Wrestler *b)
+{
+    const PairDef *p=&pair_defs[a->playing];
+    float c=cosf(a->stage_angle),s=sinf(a->stage_angle);
+    move_to(a,a->stage_x+c*p->ax-s*p->az,a->stage_z+s*p->ax+c*p->az,m->config.rules);
+    move_to(b,a->stage_x+c*p->bx-s*p->bz,a->stage_z+s*p->bx+c*p->bz,m->config.rules);
+    face(a,b);
+    if (b->down && b->ground!=SEATED) {
+        b->angle=a->stage_angle+p->facing;
+        b->landed=true;
+    } else face(b,a);
+}
+
 static unsigned apply_hit(Match *match, int player, const Move *move)
 {
     Wrestler *w = &match->wrestler[player], *other = &match->wrestler[1-player];
@@ -459,6 +508,7 @@ static unsigned apply_hit(Match *match, int player, const Move *move)
     other->finisher_down = down && finisher;
     match->clinch.owner = -1;
     after_hit(match,player,move,previous);
+    if (w->playing) land_pair(match,w,other);
     return down || finisher ? MATCH_SLAM : MATCH_STRIKE;
 }
 
@@ -541,6 +591,7 @@ unsigned match_update(Match *match, const Input input[FIGHTERS])
             }
         }
     }
+    for (int i=0;i<FIGHTERS;++i) start_pair(match,i);
     separate(match);
     events |= resolve_contact(match);
     const int owner = match->clinch.owner;

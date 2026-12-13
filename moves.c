@@ -27,6 +27,12 @@ MoveId wrestler_move(FighterModel model, MoveContext context, MoveCommand comman
     return entry ? entry->move : NO_MOVE;
 }
 
+const PairDef pair_defs[PAIR_COUNT] = {
+#define PAIR(name, ...) [PAIR_##name] = {__VA_ARGS__},
+#include "assets/pairs.inc"
+#undef PAIR
+};
+
 const Move moves[MOVE_COUNT] = {
 #include "build/move_defs.inc"
     [VOLT_JAB] = {
@@ -55,8 +61,8 @@ const Move moves[MOVE_COUNT] = {
         .timing = { .contact = 22, .duration = 35, .reverse_from = 5 },
     },
     [SNAPDOWN] = {
-        .name = "Snapdown", .animation = ANIM_SNAP, .position = CLINCH_MOVE,
-        .timing = { .contact = 18, .duration = 33, .reverse_from = 5 },
+        .pair = PAIR_ScoopDrop, .name = "Snapdown", .animation = ANIM_SNAP, .position = CLINCH_MOVE,
+        .timing = { .contact = 65, .duration = 102, .reverse_from = 5 },
         .effect = { .target = TORSO, .wear = 15, .momentum = 16, .knockdown = 72 },
     },
     [ARM_WRENCH] = {
@@ -65,26 +71,26 @@ const Move moves[MOVE_COUNT] = {
         .effect = { .target = ARMS, .wear = 19, .momentum = 15, .stagger = 20 },
     },
     [LEG_SWEEP] = {
-        .name = "Leg sweep", .animation = ANIM_SWEEP, .position = CLINCH_MOVE,
-        .timing = { .contact = 17, .duration = 32, .reverse_from = 5 },
+        .pair = PAIR_Trip, .name = "Leg sweep", .animation = ANIM_SWEEP, .position = CLINCH_MOVE,
+        .timing = { .contact = 58, .duration = 78, .reverse_from = 5 },
         .effect = { .target = LEGS, .wear = 18, .momentum = 16, .knockdown = 69 },
     },
     [BODY_SLAM] = {
-        .name = "Body slam", .animation = ANIM_SLAM, .position = CLINCH_MOVE,
+        .pair = PAIR_DrivingSlam, .name = "Body slam", .animation = ANIM_SLAM, .position = CLINCH_MOVE,
         .tier = STRONG_GRAPPLE,
-        .timing = { .contact = 24, .duration = 44, .reverse_from = 6 },
+        .timing = { .contact = 70, .duration = 108, .reverse_from = 6 },
         .effect = { .target = TORSO, .wear = 26, .momentum = 24, .knockdown = 98 },
     },
     [SHOULDER_THROW] = {
-        .name = "Shoulder throw", .animation = ANIM_ARM, .position = CLINCH_MOVE,
+        .pair = PAIR_HipToss, .name = "Shoulder throw", .animation = ANIM_ARM, .position = CLINCH_MOVE,
         .tier = STRONG_GRAPPLE,
-        .timing = { .contact = 23, .duration = 42, .reverse_from = 6 },
+        .timing = { .contact = 63, .duration = 121, .reverse_from = 6 },
         .effect = { .target = ARMS, .wear = 28, .momentum = 21, .knockdown = 88 },
     },
     [LEG_DROP] = {
-        .name = "Leg trip", .animation = ANIM_SWEEP, .position = CLINCH_MOVE,
+        .pair = PAIR_Sweep, .name = "Leg trip", .animation = ANIM_SWEEP, .position = CLINCH_MOVE,
         .tier = STRONG_GRAPPLE,
-        .timing = { .contact = 22, .duration = 40, .reverse_from = 6 },
+        .timing = { .contact = 58, .duration = 78, .reverse_from = 6 },
         .effect = { .target = LEGS, .wear = 27, .momentum = 22, .knockdown = 92 },
     },
     [CIRCUIT_BREAKER] = {

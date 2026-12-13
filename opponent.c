@@ -49,6 +49,8 @@ Input cpu_input(CpuOpponent *cpu, const Match *match, CpuLevel level)
         return (Input){.strike=match->hold.ticks%(24-level*6)==0,
                        .x=self->x>0?.65f:-.65f};
     }
+    // Leave room for the player to move off the bell.
+    if (match->frames<settings->decision_ticks+24u && !other->move) return (Input){0};
     if (cpu->grapple_ticks) {
         --cpu->grapple_ticks;
         if (cpu->grapple_ticks && self->charge) return (Input){.grapple_held = true};
@@ -70,11 +72,13 @@ Input cpu_input(CpuOpponent *cpu, const Match *match, CpuLevel level)
             if (!match->clinch.corner && roll(cpu,100)<17)
                 return (Input){.whip=true,.x=other->x>0?1:-1,.z=roll(cpu,2)};
             const GrappleTarget part = roll(cpu, 100) < 65 ? style->preferred_grapple : (GrappleTarget)roll(cpu, GRAPPLE_TARGETS);
-            return (Input){.strike = true, .x = part == GRAPPLE_ARM, .z = part == GRAPPLE_LEG};
+            const bool grab=roll(cpu,100)<45;
+            return (Input){.strike=!grab, .grapple=grab, .x=part==GRAPPLE_ARM,
+                           .z=part==GRAPPLE_LEG?1:part==GRAPPLE_BODY && roll(cpu,2)?-1:0};
         }
         return (Input){0};
     }
-    if (match_can_pin(match, CPU_SLOT)) return (Input){.pin = true};
+    if ((other->finisher_down || match_damage(other)>=85) && match_can_pin(match, CPU_SLOT)) return (Input){.pin = true};
     const float dx = other->x - self->x, dz = other->z - self->z;
     const float distance = sqrtf(dx*dx + dz*dz);
     if (other->state==RETURNING && distance<1.6f)

@@ -260,26 +260,6 @@ static Camera resting_camera(void)
     return (Camera){{1.36f,2.45f,4.54f},{0,1.00f,0},264,114};
 }
 
-static void place_pin(Wrestler actors[FIGHTERS], int pinning,FighterModel defender)
-{
-    Wrestler *cover=&actors[pinning], *down=&actors[1-pinning];
-    down->angle=atan2f(cover->z-down->z,cover->x-down->x);
-    const float front_x=cosf(down->angle), front_z=sinf(down->angle);
-    const float span=profiles[defender].height;
-    const float limit=2.96f;
-
-    // Keep the defender's head and feet inside the ropes during the fall.
-    const float dx=front_x*span, dz=front_z*span;
-    down->x=clampf(down->x,-limit+fmaxf(0,dx),limit+fminf(0,dx));
-    down->z=clampf(down->z,-limit+fmaxf(0,dz),limit+fminf(0,dz));
-    const float shoulder_x=down->x-front_x*1.22f;
-    const float shoulder_z=down->z-front_z*1.22f;
-    const float side=shoulder_z*front_x-shoulder_x*front_z>0?-1:1;
-    cover->x=shoulder_x-front_z*.54f*side;
-    cover->z=shoulder_z+front_x*.54f*side;
-    cover->angle=atan2f(shoulder_z-cover->z,shoulder_x-cover->x);
-}
-
 static void track_match(Camera *camera, const Wrestler actors[FIGHTERS], int pinning)
 {
     const Wrestler *a=&actors[0], *b=&actors[1];
@@ -290,8 +270,19 @@ static void track_match(Camera *camera, const Wrestler actors[FIGHTERS], int pin
     V3 aim=v3(mx,1.01f,mz);
     if (pinning>=0) {
         const Wrestler *down=&actors[1-pinning];
-        aim=v3(down->x-cosf(down->angle)*.87f,.57f,down->z-sinf(down->angle)*.87f);
+        aim=v3(down->x,.57f,down->z);
         extra+=.53f;
+    }
+    for (int i=0;i<2;++i) {
+        const Wrestler *lead=&actors[i];
+        if (!lead->playing) continue;
+        const bool high=lead->playing==PAIR_HighArc || lead->playing==PAIR_ThunderFall ||
+                        lead->playing==PAIR_VerticalSuplex;
+        const float remaining=moves[lead->move].timing.contact-lead->age;
+        extra+=high?1.0f:.53f;
+        if (high && remaining>12) aim.y=1.49f;
+        if (remaining<=0 && remaining>-7 && moves[lead->move].effect.knockdown)
+            aim.y+=.075f*cosf(remaining*2)*(1+remaining/7);
     }
     const V3 from=vadd(aim,v3(1.39f+extra*.18f,1.30f+extra*.25f,3.97f+extra*1.40f));
     camera->eye=vmix(camera->eye,from,.071f);
@@ -409,7 +400,11 @@ static void render_match(surface_t *surface,const Match *match,Show *show,uint64
     const int winner=match->result.winner;
     const int cover=winner<0?match->pin.cover:-1;
     const int clinch=match->clinch.owner;
-    if (cover>=0) place_pin(actors,cover,show->lineup[1-cover]);
+    if (cover>=0) {
+        const Wrestler *down=&actors[1-cover];
+        actors[cover].x=down->x-sinf(down->angle)*.42f;
+        actors[cover].z=down->z+cosf(down->angle)*.42f;
+    }
     if (match->hold.owner>=0) {
         Wrestler *holder=&actors[match->hold.owner], *target=&actors[1-match->hold.owner];
         float along=target->ground==SEATED?.1f:match->hold.target==LEGS?.25f:1.22f;
@@ -430,6 +425,7 @@ static void render_match(surface_t *surface,const Match *match,Show *show,uint64
                  cover>=0?match->pin.ticks:-1);
 
     for (int i=0;i<FIGHTERS;++i) {
+        if (recorded_draw(match,i)) continue;
         Wrestler actor=actors[i];
         const FighterModel model=show->lineup[i];
         FighterDirection direction={.action=IN_RING,.time=t};
