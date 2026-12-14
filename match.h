@@ -30,12 +30,12 @@ typedef enum {
 } PairId;
 
 typedef struct {
-    unsigned offset, frames;
+    unsigned frames;
     float ax, az, bx, bz, facing, min_x, min_z, max_x, max_z;
 } PairDef;
 
 typedef enum {
-    ANIM_JAB, ANIM_REACH, ANIM_SNAP, ANIM_ARM, ANIM_BREAKER, ANIM_LIGHTNING, ANIM_RECORDED
+    ANIM_JAB, ANIM_REACH, ANIM_RECORDED
 } MoveAnimation;
 
 typedef enum { UPRIGHT, ON_BACK, FACE_DOWN, SEATED } Landing;
@@ -64,6 +64,7 @@ typedef struct {
     bool held;
     // A throw's get-up is part of the animation. There are no ground inputs.
     Landing landing;
+    PairId recovery;
     int rise;
 } Wrestler;
 
@@ -77,6 +78,7 @@ typedef struct {
     FighterModel lineup[FIGHTERS];
     Wrestler wrestler[FIGHTERS];
     Clinch clinch;
+    unsigned tick;
 } Match;
 
 typedef enum { MATCH_QUIET, MATCH_PUNCH, MATCH_IMPACT } MatchEvent;

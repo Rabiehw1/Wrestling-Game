@@ -1,11 +1,15 @@
-"""Bake synchronized animation pairs. Pass the parent directory of v9, v13 and v17."""
+"""Reproduce the old 16-joint motion guides in assets/reference only.
+
+This historical importer is only for rebuilding the offline archive. Pass
+the parent directory of v9, v13 and v17. Use bake_roster.py for the game.
+"""
 import sys
 from pathlib import Path
 import numpy as np
 from import_relampago import Model
 from import_relampago_rig import JOINTS, TO_GAME, TO_SOURCE, trs, quantize, sample
 
-dest = Path(__file__).resolve().parents[1]/'assets'
+dest = Path(__file__).resolve().parents[1]/'assets'/'reference'
 src = Path(sys.argv[1])
 models = {}
 

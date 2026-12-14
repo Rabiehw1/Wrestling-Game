@@ -10,26 +10,36 @@ The audience, key art, and face textures were generated with the built-in image 
 
 The canvas, apron, entrance stage, ramp, boots, and gear patterns were drawn for the game's texture layout. The `.pcm` files are original synthesized mono audio at 22.05 kHz. Regenerate them with `python tools/make_audio.py` from an environment with NumPy.
 
-## In-ring character textures
+## V17 roster
 
-The in-ring designs use the original portraits and face art in this repository. The Showdown 64 reference was played locally to study proportions, clothing silhouettes, and pose readability. Run python tools/make_fighters.py with Pillow to regenerate their head, singlet, trunks, and boot maps and the referee jersey.
+Each wrestler has a separate mesh, bind positions, skin weights, walk cycle, stance, punch, grapple and paired tracks. All use the same 18 named joint slots to describe actions. The two players independently sample their own tracks at the same move time. The three standing actions and 36 follow-up assignments per wrestler are unchanged.
 
-Volt and Atlas use body geometry adapted from the supplied Relampago.glb. The import fits the torso, articulated limbs, boots, and pads to the game's existing poses, then applies each wrestler's face and palette. The original file remains an offline authoring input. To regenerate the geometry, run the following command with Python and NumPy from the repository root.
+| Wrestler | Design and motion sources |
+| --- | --- |
+| Blaze | The supplied Blaze-V17.glb provided the 1,800 triangles, both finger joints, all 11 two-bone blends and the complete 720-key Exchange at 24 Hz. That file contains one continuous performance. Its approach, guard, reach, hold, High Arc, receiving Thunder Fall and recovery supply playable segments. The separate punch, recoil and missing actions were authored or reconstructed. |
+| Thunder | The saved V17 geometry and materials provide the 1,800-triangle body. In the absence of the original Thunder GLB, corresponding V17 hand and arm vertices restore lost weights using Blaze’s matching rest geometry. The two surviving signature roles come from the V17 portion of the paired archive. The missing poses, fingers and motion are reconstructions. |
+| Volt Mercer | A newly sculpted 1.85 m model with a narrower waist, taped wrists, a forward left guard, a straight left and a 1.06 m stride. The original painted face, teal gear and boots are retained. |
+| Atlas Cinder | A new 1.96 m heavyweight model with wider shoulders and hips, elbow padding, a broad stance, a right hand and a 1.19 m stride. The original charcoal and copper gear and face maps are retained. |
+| Relampago | The original full red-and-gold masked mesh and the guard, jab, clinch, recoil and victory tracks come from the saved rig. The V17 design adds knuckle joints and animation, a lower walking stance, a 0.975 m step cycle and both grapple roles. |
 
-    python tools/import_relampago.py "path/to/Relampago.glb" assets/relampago_body.inc
+### Timing and recovery
 
-## Relampago's playable design
+The motion bank stores the uncut Blaze performance alongside the playable clips. Movement under player control removes horizontal travel from the selected walking keys. Full input advances one stride in a 24 Hz key cycle. Smaller stick inputs reduce travel and advance the legs proportionally. Punch and reach clips align their contact keys with the input timings. Changes between clips blend local rotations and root positions. Skin matrices are calculated from each wrestler’s own bind pose.
 
-Relampago uses the supplied rigged GLB's full red-and-gold costume, mask, and original materials. His guard, jab, clinch, recoil, and victory clips come from that file. Walking and grapple poses use the shared match rig. The portrait is rendered from the supplied mesh. Run the following with Python, NumPy, and Pillow to rebuild the derived assets.
+For moves missing from the V17 performance, the authoring tools use the saved choreography as a guide. That archive includes standard actions from v9 and Hip Toss and Back Drop from v13. The tools fit the missing actions to each skeleton, add hand movement, and bake separate lead, receive, follow-through and get-up tracks. The game reads only the new motion bank. A few choices share a throw, as described in the [move list](../docs/movesets.md).
 
-    python tools/import_relampago_rig.py "path/to/Relampago-Rigged.glb" assets/relampago_rig.inc assets/portrait-relampago.png
+A seated landing keeps its pelvis orientation. Using the head-to-hip direction for a seated body used to turn the wrestler around instantly. Both recovery tracks start at the actual last pose of the move. Walking immediately interrupts the lead’s follow-through. The receiver turns toward the opponent as the feet plant. Ground actions remain disabled.
 
-Matches use lighter models generated from the baked originals. The entrance models retain their full geometry. Run python tools/make_match_meshes.py with NumPy after rebaking either original mesh to refresh the match models.
+### Building and editing the characters
 
-## Blaze and Thunder
+The standard build and host tests use the checked-in files and require no GLBs. Rebuilding the characters requires Python, NumPy, SciPy and the original Blaze-V17.glb. Put the original Thunder-V17.glb in the same source directory if available. Keep the source directory separate from the export directory.
 
-The supplied Blaze-V17.glb and Thunder-V17.glb provide the 1,800-triangle meshes, UVs and colors. Run `python3 tools/import_v17.py /path/to/out` with NumPy and Pillow to regenerate the checked-in C data, portraits and textures. Normal builds need only the generated assets. The shared 16-joint rig binds each group of fingers to its palm. Each RGBA16 texture occupies at most 4 KiB of texture memory. The music generator includes both entrance themes. Runtime music loading retains up to two tracks for crossfades.
+    python3 tools/bake_roster.py PATH_TO_ORIGINALS --export-dir dist/characters
+    python3 tools/bake_roster.py PATH_TO_ORIGINALS --check
+    make test
 
-## Paired motion
+The export directory receives a separate GLB per wrestler, in meters, with embedded textures, named skeletons, and individual clips. These are editable exports of the playable designs. The original Blender files use different axes and units. Keep the originals for rebaking. The optional texture refresh command is `python3 tools/import_v17.py PATH_TO_ORIGINALS` with Pillow installed. The 64×32 and 32×64 game textures fit the N64 texture memory budget.
 
-Run `python3 tools/bake_pairs.py PATH` with the original v9, v13 and v17 directories under PATH. The script takes the Body Blow, holds, rises and other standard tracks from v9, Hip Toss and Back Drop from v13, and High Arc and Thunder Fall from the v17 Exchange. It also connects the bridge to Back Rise for three throws. The checked-in pairs.bin and pairs.inc must be updated together. Each sample has two actors with 16 affine transforms stored in big-endian signed fixed point at 4096 units per meter. The renderer reads two samples per pair into a 1536-byte buffer.
+Rebuild and commit `roster_mesh.inc`, `roster_clips.inc`, `pairs.inc` and `roster.bin` together. The runtime streams two 160-byte samples per actor. Each sample stores 18 signed quaternion keys, the root and the pelvis. Positions use 4096 units per meter. Each unique weighted blend has its own palette entry. The N64 uses fixed-point vertex and matrix formats.
+
+The files in `reference/` are offline sources. The historical `tools/bake_pairs.py` recreates the guide archive only. The older lightweight geometry generated by `tools/make_match_meshes.py` is unused by this roster.

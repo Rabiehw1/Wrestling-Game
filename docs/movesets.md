@@ -15,7 +15,7 @@ The last slot in each strong group is the stick move. The 36 slots per wrestler 
 
 ## Source data
 
-The [slot list](../moves/slots.csv), [action catalog](../moves/actions.csv) and [wrestler sheets](../moves/wrestlers/) preserve the original 139-slot inventory. Only the eight hold contexts in the table above are compiled as follow-ups. The other rows remain source data. The standing punch and initial reach are shared by all five wrestlers.
+The [slot list](../moves/slots.csv), [action catalog](../moves/actions.csv) and [wrestler sheets](../moves/wrestlers/) preserve the original 139-slot inventory. Only the eight hold contexts in the table above are compiled as follow-ups. The other rows remain source data. All five wrestlers use the same standing buttons. Their walking, punch, reach and contact tracks are stored per wrestler.
 
 To change a move, find the slot in the table and change its action in the wrestler's CSV. The generator reads the model-to-profile mapping in [roster.csv](../moves/roster.csv). It emits a direct lookup by model, hold context and command. Both the on-screen choices and input handling use that lookup.
 

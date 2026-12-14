@@ -75,6 +75,7 @@ typedef struct {
     uint64_t started, paused, next_tick, camera_at;
     Camera camera;
     Input input[FIGHTERS];
+    FighterPlayback actors[FIGHTERS];
     bool stick_active[FIGHTERS];
 } Show;
 
@@ -106,49 +107,47 @@ static float entrance_side(FighterModel model)
     return model==VOLT_MODEL?-1.0f:model==ATLAS_MODEL?1.0f:model==BLAZE_MODEL?-.72f:model==THUNDER_MODEL?.83f:.52f;
 }
 
-static Wrestler entrance_actor(FighterModel model,float t,FighterDirection *direction)
+static Motion entrance_actor(FighterModel model,float t)
 {
     const float side=entrance_side(model);
-    const bool power=model==ATLAS_MODEL || model==THUNDER_MODEL;
-    if(t<5.2f){
-        const float step=t*(power?7.6f:model==RELAMPAGO_MODEL?10.7f:9.9f);
-        *direction=(FighterDirection){WALK_ON,-.68f+sinf(step*2)*.019f,0,t,false};
-        return (Wrestler){.x=side*.39f,.z=-11.3f+6.7f*t/5.2f,
-                         .angle=1.57f+sinf(t*2)*.12f,.step=step,.walk=1};
-    }
-    if(t<6.7f){
+    const Rig *rig=&rigs[model];
+    Motion m={.heading=1.57f,.fade=8};
+    if (t<5.2f) {
+        const float distance=6.7f*t/5.2f;
+        m.origin=v3(side*.39f,-.68f,-11.3f+distance);
+        m.track=rig->solo[CLIP_WALK];
+        m.frame=fmodf(distance,rig->stride)/rig->stride*(m.track.count-1);
+    } else if (t<6.7f) {
         const float travel=smooth((t-5.2f)/1.5f);
-        *direction=(FighterDirection){STEP_IN,-.68f*(1-travel),travel,t,false};
-        return (Wrestler){.x=side*.39f,.z=-4.6f+travel*1.92f,
-                         .angle=1.57f,.step=t*10,.walk=1};
+        m.origin=v3(side*.39f,-.68f*(1-travel),-4.6f+travel*1.92f);
+        m.track=rig->solo[CLIP_ENTER];
+        m.frame=travel*(m.track.count-1);
+    } else {
+        const float walk=smooth((t-6.7f)/1.3f);
+        m.origin=v3(side*(.39f+walk*1.30f),0,-2.68f+walk*.9f);
+        m.heading+=side*walk*.52f;
+        m.track=rig->solo[t<8?CLIP_WALK:CLIP_VICTORY];
+        float phase=t<8?fmodf(walk*1.58f/rig->stride,1):clampf((t-8)/2.2f,0,1);
+        m.frame=phase*(m.track.count-1);
     }
-    const float walk=smooth((t-6.7f)/1.3f), pose=smooth((t-8.0f)/.7f);
-    if(t<8)
-        *direction=(FighterDirection){WALK_ON,0,0,t,false};
-    else if(model==RELAMPAGO_MODEL)
-        *direction=(FighterDirection){SHOWBOAT,0,clampf((t-8)/2.20f,0,1),t,false};
-    else
-        *direction=(FighterDirection){power?ATLAS_STOMP:VOLT_SALUTE,0,
-                   power?pose*(.79f+.21f*sinf((t-8)*7)):pose,t,false};
-    return (Wrestler){.x=side*(.39f+walk*1.30f),.z=-2.68f+walk*.9f,
-                      .angle=1.57f+side*walk*.52f,.step=t*9.1f,.walk=t<8?1:0};
+    return m;
 }
 
-static Camera entrance_camera(const Wrestler *w,FighterModel model,float t)
+static Camera entrance_camera(V3 w,FighterModel model,float t)
 {
     const float side=entrance_side(model);
-    const float z=w->z,y=t<5.2f?-.68f:0;
+    const float z=w.z,y=t<5.2f?-.68f:0;
     if(t<1.9f)
         return (Camera){{side*(1.8f-t*.50f),1.08f,-6.9f},
                         {0,1.12f,-10.2f+t*.49f},233,107};
     if(t<5.2f)
         return (Camera){{side*(2.07f+.24f*sinf(t*1.4f)),y+1.24f,z+3.4f},
-                        {w->x,y+.96f,z},247,112};
+                        {w.x,y+.96f,z},247,112};
     if(t<7.1f)
         return (Camera){{-side*3.14f,1.47f,1.45f},
-                        {w->x,.74f,z},249,110};
-    return (Camera){{w->x+side*(1.32f-(t-7.1f)*.31f),1.75f,z+3.28f},
-                    {w->x,1.15f,z},260,112};
+                        {w.x,.74f,z},249,110};
+    return (Camera){{w.x+side*(1.32f-(t-7.1f)*.31f),1.75f,z+3.28f},
+                    {w.x,1.15f,z},260,112};
 }
 
 static void nameplate(const WrestlerProfile *profile,bool bio,bool showcase)
@@ -179,18 +178,17 @@ static FighterModel entrance_model(const Show *show)
     return show->showcase?(FighterModel)show->entrance_slot:show->lineup[show->entrance_slot];
 }
 
-static void entrance(surface_t *surface,const Show *show,uint64_t time)
+static void entrance(surface_t *surface,Show *show,uint64_t time)
 {
     const FighterModel model=entrance_model(show);
     const WrestlerProfile *profile=&profiles[model];
     const float t=time/1000.0f;
-    FighterDirection direction;
-    Wrestler actor=entrance_actor(model,t,&direction);
-    const Camera camera=entrance_camera(&actor,model,t);
+    Motion actor=entrance_actor(model,t);
+    const Camera camera=entrance_camera(actor.origin,model,t);
     scene_begin(surface,camera.eye,camera.target,camera.focal,camera.center_y,profile->backdrop);
     arena_draw(model,t);
     if(t<5.2f)arena_effects(model,t);
-    fighter_draw(&actor,model,direction);
+    fighter_draw(&show->actors[0],model,actor,(unsigned)(time*MATCH_HZ/1000));
     scene_flush();
     nameplate(profile,show->bio,show->showcase);
     scene_end();
@@ -337,17 +335,8 @@ static void render_match(surface_t *surface,const Match *match,Show *show,uint64
     const float t=(now%60000)/1000.0f;
     scene_begin(surface,camera->eye,camera->target,camera->focal,camera->center_y,RGBA32(10,16,30,255));
     arena_draw(-1,t);
-    const int owner=match->clinch.owner;
-    for (int i=0;i<FIGHTERS;++i) {
-        if (recorded_draw(match,i)) continue;
-        FighterDirection direction={.action=IN_RING,.time=t};
-        if (owner>=0) {
-            direction.action=owner==i?CLINCH_ATTACK:CLINCH_RECEIVE;
-            direction.phase=1;
-            direction.rear=match->clinch.rear;
-        }
-        fighter_draw(&match->wrestler[i],match->lineup[i],direction);
-    }
+    for (int i=0;i<FIGHTERS;++i)
+        fighter_draw(&show->actors[i],match->lineup[i],motion_match(match,i),match->tick);
     scene_flush();
     match_hud(match,show->input);
     scene_finish(match_frame_ready,surface);
@@ -357,6 +346,7 @@ static void begin_match(Show *show,Match *match,uint64_t time)
 {
     match_start(match,show->lineup);
     for (int i=0;i<FIGHTERS;++i) {
+        show->actors[i]=(FighterPlayback){0};
         show->input[i]=(Input){0};
         show->stick_active[i]=false;
     }
@@ -380,6 +370,7 @@ static void begin_roster(Show *show)
 static void begin_entrance(Show *show,int slot,bool showcase,uint64_t now)
 {
     show->segment=ENTRANCE;
+    show->actors[0]=(FighterPlayback){0};
     show->entrance_slot=slot;
     show->showcase=showcase;
     show->started=now;
@@ -480,8 +471,9 @@ int main(void)
     rdpq_text_register_font(DISPLAY_FONT,rdpq_font_load_builtin(FONT_BUILTIN_DEBUG_VAR));
     joypad_init();
     sound_init();
-    Show show={.segment=OPENING,.lineup={VOLT_MODEL,ATLAS_MODEL},
-               .started=get_ticks_ms(),.camera=resting_camera()};
+    static Show show={.segment=OPENING,.lineup={VOLT_MODEL,ATLAS_MODEL}};
+    show.started=get_ticks_ms();
+    show.camera=resting_camera();
     sound_score(OPENING_SCORE);
     register_VI_handler(capture_controllers);
     while (true) {

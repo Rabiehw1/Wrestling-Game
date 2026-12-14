@@ -1,4 +1,5 @@
 #include "match.h"
+#include "motion.h"
 #include <math.h>
 
 static const float boundary = 2.80f;
@@ -39,32 +40,36 @@ void match_start(Match *m, const FighterModel lineup[FIGHTERS])
     };
 }
 
-static void walk(Wrestler *w, const Input *in)
+static void walk(Wrestler *w, const Input *in, FighterModel model)
 {
     const float length = sqrtf(in->x * in->x + in->z * in->z);
     if (length < .01f) {
         w->walk *= .72f;
         return;
     }
-    const float step = .043f / fmaxf(1, length);
+    // Full input covers one authored stride per 24 Hz walking cycle.
+    const Rig *rig = &rigs[model];
+    const float full_step = rig->stride * 24.f / (MATCH_HZ * (rig->solo[CLIP_WALK].count - 1));
+    const float step = full_step / fmaxf(1, length);
     const float x = w->x, z = w->z;
     place(w, x + in->x * step, z + in->z * step);
     w->angle = atan2f(in->z, in->x);
-    w->walk = fminf(1, hypotf(w->x - x, w->z - z) / .043f);
-    w->step += .19f * w->walk;
-    if (w->step >= 6.2831853f) w->step -= 6.2831853f;
+    const float traveled = hypotf(w->x - x, w->z - z);
+    w->walk = fminf(1, traveled / full_step);
+    w->step += traveled;
+    if (w->step >= rig->stride) w->step -= rig->stride;
 }
 
 // Keep the two bodies apart, even when one is against the ropes.
-static void separate(Match *m)
+static void separate(Match *m, float minimum)
 {
     Wrestler *a = &m->wrestler[0], *b = &m->wrestler[1];
     const float dx = b->x - a->x, dz = b->z - a->z;
     const float distance = sqrtf(dx * dx + dz * dz);
-    if (distance >= spacing) return;
+    if (distance >= minimum) return;
     const float x = distance > .001f ? dx / distance : 1;
     const float z = distance > .001f ? dz / distance : 0;
-    const float half = spacing * .5f;
+    const float half = minimum * .5f;
     const float mx = limit((a->x + b->x) * .5f, boundary - fabsf(x) * half);
     const float mz = limit((a->z + b->z) * .5f, boundary - fabsf(z) * half);
     place(a, mx - x * half, mz - z * half);
@@ -156,12 +161,13 @@ static void release_grip(Match *m)
         if (move->landing != UPRIGHT) {
             b->angle = g->angle + p->facing;
             b->landing = move->landing;
+            a->recovery = b->recovery = move->pair;
             b->rise = RISE_TICKS;
         }
     }
     start_motion(a, NO_MOVE);
     m->clinch = (Clinch){.owner = -1};
-    separate(m);
+    if (!b->rise) separate(m, spacing);
     face(a, b);
     if (!b->rise) face(b, a);
 }
@@ -197,7 +203,7 @@ static MatchEvent update_clinch(Match *m, const Input inputs[FIGHTERS])
     return MATCH_QUIET;
 }
 
-static void standing(Wrestler *w, const Wrestler *other, const Input *in)
+static void standing(Wrestler *w, const Wrestler *other, const Input *in, FighterModel model)
 {
     if (w->recoil && --w->recoil) return;
     if (w->move != NO_MOVE) {
@@ -210,30 +216,42 @@ static void standing(Wrestler *w, const Wrestler *other, const Input *in)
         start_motion(w, in->punch ? PUNCH : GRAB);
         w->held = in->grapple_held;
     } else {
-        walk(w, in);
+        walk(w, in, model);
     }
 }
 
 MatchEvent match_update(Match *m, const Input input[FIGHTERS])
 {
+    ++m->tick;
     if (m->clinch.owner >= 0) return update_clinch(m, input);
 
     for (int i = 0; i < FIGHTERS; ++i) {
         Wrestler *w = &m->wrestler[i];
         if (!w->rise) continue;
         // A throw never opens a ground move list. The standing player can walk.
-        walk(&m->wrestler[1-i], &input[1-i]);
-        separate(m);
+        Wrestler *lead = &m->wrestler[1-i];
+        walk(lead, &input[1-i], m->lineup[1-i]);
+        if (lead->walk > .07f) lead->recovery = PAIR_NONE;
+        // A close finish can legitimately put a hip inside standing spacing.
+        // Restore the gap progressively instead of teleporting both actors.
+        const float progress = (float)(RISE_TICKS-w->rise+1)/RISE_TICKS;
+        separate(m, spacing * progress);
+        // Turn toward the opponent as the boots plant, never while seated.
+        if (w->rise <= 13) {
+            const Wrestler *other = &m->wrestler[1-i];
+            const float delta = atan2f(other->z-w->z, other->x-w->x) - w->angle;
+            w->angle += atan2f(sinf(delta), cosf(delta)) / w->rise;
+        }
         if (!--w->rise) {
             w->landing = UPRIGHT;
-            face(w, &m->wrestler[1-i]);
+            lead->recovery = w->recovery = PAIR_NONE;
         }
         return MATCH_QUIET;
     }
 
     for (int i = 0; i < FIGHTERS; ++i)
-        standing(&m->wrestler[i], &m->wrestler[1-i], &input[i]);
-    separate(m);
+        standing(&m->wrestler[i], &m->wrestler[1-i], &input[i], m->lineup[i]);
+    separate(m, spacing);
 
     // Sample both contacts before applying either reaction so punches can trade.
     Wrestler *a = &m->wrestler[0], *b = &m->wrestler[1];

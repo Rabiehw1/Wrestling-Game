@@ -7,7 +7,6 @@ import numpy as np
 from PIL import Image
 
 from import_relampago import Model
-from import_relampago_rig import JOINTS, TO_GAME, FIXED, initializer, quantize, rgba
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 
@@ -43,58 +42,34 @@ def portrait(parts, name):
     Image.fromarray(pixels).resize((32,32), Image.Resampling.LANCZOS).save(ASSETS / f"portrait-{name}.png")
 
 
-def bake(path, name, materials):
+def textures(path, actor):
+    """Refresh portraits and TMEM-sized color maps. Rigging lives in rig_assets."""
     model = Model(path)
     doc = model.doc
-    joints = [doc['nodes'][i]['name'] for i in doc['skins'][0]['joints']]
-    if joints != list(JOINTS) + ['Fingers.R','Fingers.L']:
-        raise ValueError("Unexpected V17 skeleton")
-    # The match rig moves each group of fingers with its palm.
-    remap = np.array(list(range(16)) + [6,9])
-    lines, groups, parts = [], [], []
-    for index, primitive in enumerate(doc['meshes'][0]['primitives']):
-        prefix = f"{name}_{index}"
+    parts = []
+    for index,primitive in enumerate(doc['meshes'][0]['primitives']):
         mat = doc['materials'][primitive['material']]['pbrMetallicRoughness']
-        token = "SOLID"
-        color = rgba(np.array(mat.get('baseColorFactor', [1]*4)[:3]))
         if 'baseColorTexture' in mat:
-            token = 'KIT_' + prefix.upper()
             source = doc['textures'][mat['baseColorTexture']['index']]['source']
             view = doc['bufferViews'][doc['images'][source]['bufferView']]
             start = view.get('byteOffset',0)
             image = Image.open(BytesIO(model.data[start:start+view['byteLength']])).convert('RGB')
             size = (32,64) if image.height > image.width else (64,32)
             image = image.resize(size, Image.Resampling.LANCZOS)
-            image.save(ASSETS / f"{prefix}.png")
-            materials.append(f'KIT({token}, "rom:/{prefix}.sprite")')
+            image.save(ASSETS / f"{actor.name}_{index}.png")
             texture = np.asarray(image)
         else:
-            texture = color.reshape(1,1,3)
-        attr = primitive['attributes']
-        pos = model.accessor(attr['POSITION'],'VEC3') @ TO_GAME[:3,:3].T
-        normal = model.accessor(attr['NORMAL'],'VEC3') @ (TO_GAME[:3,:3].T/.28)
-        uv = model.accessor(attr['TEXCOORD_0'],'VEC2').clip(0,1)
-        weights = model.accessor(attr['WEIGHTS_0'],'VEC4')
-        bones = remap[model.accessor(attr['JOINTS_0'],'VEC4')[np.arange(len(pos)),weights.argmax(axis=1)]]
-        faces = model.accessor(primitive['indices'],'SCALAR').reshape(-1,3)
-        if len(pos)>512 or faces.max()>=len(pos):
-            raise ValueError("Invalid scene batch")
-        parts.append((pos,normal,uv,faces,texture))
-        verts = np.column_stack((quantize(pos,FIXED),np.rint(normal*127),bones,np.rint(uv*255))).astype(int)
-        lines.append(f"static const KitVertex {prefix}_v[] = {{")
-        lines.extend("    "+initializer(row)+"," for row in verts)
-        lines.append("};")
-        lines.append(f"static const SceneFace {prefix}_f[] = {{")
-        lines.extend("    "+initializer(row)+"," for row in faces)
-        lines.append("};")
-        groups.append(f"    {{{prefix}_v,{prefix}_f,{len(pos)},{len(faces)},{token},"+initializer([*color,255])+"},")
-    portrait(parts,name)
-    return lines + [f"static const KitPart {name}_parts[] = {{", *groups, "};"]
+            texture = np.array(actor.parts[index].color).reshape(1,1,3)
+        part = actor.parts[index]
+        parts.append((part.pos,part.norm,part.uv,part.faces,texture))
+    portrait(parts,actor.name)
 
 
 if __name__ == '__main__':
-    materials, meshes = [], []
+    from bake_roster import main
+    from rig_assets import original
     for fighter in ('Blaze','Thunder'):
-        meshes.extend(bake(Path(sys.argv[1]) / f"{fighter}-V17.glb", fighter.lower(), materials))
-    (ASSETS/'v17_mesh.inc').write_text('\n'.join(meshes)+'\n')
-    (ASSETS/'v17_materials.inc').write_text('\n'.join(materials)+'\n')
+        file = Path(sys.argv[1]) / f"{fighter}-V17.glb"
+        if file.exists():
+            textures(file,original(file))
+    main()

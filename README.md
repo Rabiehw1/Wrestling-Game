@@ -10,7 +10,7 @@ Press **Start** on the title screen to open the roster, then **Start** again to 
 
 | Action | Input | Result |
 | --- | --- | --- |
-| Walk | D-pad or analog stick | Move around the ring. Diagonal movement has the same speed limit. |
+| Walk | D-pad or analog stick | Walk at the selected wrestler’s stride and cadence. The stick controls speed. Diagonal movement has the same limit. |
 | Punch | Press **B** | Throw one punch immediately. A hit makes the other wrestler recoil. Holding the button does not repeat the punch. |
 | Grapple | Press **A** | Reach for the other wrestler. If the reach connects, both wrestlers lock up and the move choices appear. |
 
@@ -29,6 +29,8 @@ An unused hold releases automatically. A wrestler who lands on the mat gets up a
 With Python 3.9+ and a libdragon toolchain, run `make` to produce `wrestling-game.z64`. Run `make clean` first if your existing build directory contains files from an older version.
 
 Run `make test` with Python and a host C compiler for the input, match and grapple table unit tests. On Windows with MSYS2 UCRT64 use `make test HOST_CC=gcc`. These tests run without graphics, an emulator or the game executable. Humans handle playtesting.
+
+All five wrestlers have independent 18-joint models, hand weights and motion tracks. See [V17 model sources and exports](assets/README.md#v17-roster) for what came from the original files and what was reconstructed. The second test binary checks every stored animation key, weighted skinning, each move’s two roles, and continuity into get-up animations.
 
 The renderer uses [Tiny3D](third_party/tiny3d/README.md) and the [original arena assets](assets/README.md). The game samples both controllers on each video retrace.
 

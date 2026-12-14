@@ -1,5 +1,6 @@
 // Host-only unit tests. No ROM, emulator, graphics or match simulation.
 #include "controls.h"
+#include "motion.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -51,7 +52,15 @@ static void standing_inputs(void)
         in[i] = (Input){.x=1, .z=-1};
         const float x = m.wrestler[i].x;
         match_update(&m, in);
-        assert(fabsf(hypotf(m.wrestler[i].x-x, m.wrestler[i].z) - .043f) < .00001f);
+        const Rig *rig=&rigs[m.lineup[i]];
+        const float meters=hypotf(m.wrestler[i].x-x, m.wrestler[i].z);
+        const float cycle_seconds=(rig->solo[CLIP_WALK].count-1)/24.f;
+        assert(meters>0 && meters<=.043f);
+        assert(fabsf(meters*MATCH_HZ*cycle_seconds-rig->stride)<.00001f);
+        Match straight=nearby();
+        in[i]=(Input){.x=1};
+        match_update(&straight,in);
+        assert(fabsf(meters-(straight.wrestler[i].x-x))<.00001f);
         assert(!m.wrestler[1-i].walk && !m.wrestler[1-i].move);
 
         m = nearby();
@@ -135,6 +144,35 @@ static void release_and_recovery(void)
     assert(m.wrestler[0].rise==RISE_TICKS && !m.wrestler[1].rise && m.clinch.owner==-1);
 }
 
+static void seated_handoff(void)
+{
+    const Input none[FIGHTERS] = {0};
+    Match m=nearby();
+    m.clinch=(Clinch){.owner=0, .angle=.37f};
+    m.wrestler[0].move=CAT_SeatSnap;
+    m.wrestler[0].age=moves[CAT_SeatSnap].timing.duration-1;
+    match_update(&m,none);
+    const Wrestler *a=&m.wrestler[0], *b=&m.wrestler[1];
+    assert(b->landing==SEATED && b->rise==RISE_TICKS);
+    assert(a->recovery==PAIR_SeatSnap && b->recovery==PAIR_SeatSnap);
+    assert(cosf(b->angle-.37f)<-.999f);
+    const float heading=b->angle;
+    match_update(&m,(Input[FIGHTERS]){{.z=-1}});
+    assert(a->recovery==PAIR_NONE && b->recovery==PAIR_SeatSnap);
+    assert(b->angle==heading);
+    // Even if the other wrestler has moved behind, getting up cannot
+    // contain an instantaneous half turn on the final tick.
+    m.wrestler[0].x=b->x+1;
+    m.wrestler[0].z=b->z;
+    m.wrestler[1].rise=13;
+    for (int i=0;i<13;++i) {
+        float previous=b->angle;
+        match_update(&m,none);
+        assert(cosf(b->angle-previous)>.96f);
+    }
+    assert(b->rise==0 && b->recovery==PAIR_NONE && cosf(b->angle)>.999f);
+}
+
 static int grapple_tables(void)
 {
     int total = 0;
@@ -174,8 +212,8 @@ static int grapple_tables(void)
                 assert(move==wrestler_move((FighterModel)model, contexts[c], cmd));
                 const Move *def = &moves[move];
                 assert(def->name && def->timing.contact>0 && def->timing.duration>def->timing.contact);
-                assert((def->animation==ANIM_RECORDED) == (def->pair!=PAIR_NONE));
-                if (def->pair) assert(pair_defs[def->pair].frames>=2);
+                assert(def->animation==ANIM_RECORDED && def->pair!=PAIR_NONE);
+                assert(pair_defs[def->pair].frames>=2);
                 Match chosen = m;
                 match_update(&chosen, selection);
                 assert(chosen.wrestler[0].move==move);
@@ -202,6 +240,7 @@ int main(void)
     standing_inputs();
     ranges();
     release_and_recovery();
+    seated_handoff();
     const int assignments = grapple_tables();
     printf("Passed: input sampling, walking, punch and grapple transitions, %d grapple assignments.\n", assignments);
     return 0;

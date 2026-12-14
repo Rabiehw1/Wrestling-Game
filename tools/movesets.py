@@ -25,7 +25,7 @@ NATIVE = {
 SIGNATURES = {"CIRCUIT_BREAKER", "FURNACE_DROP", "LIGHTNING_JAB"}
 
 # Contact and total frames for the recorded takes at 24 Hz.
-REFINED = {"HighArc": (70, 117), "VerticalSuplex": (45, 92), "ThunderFall": (57, 83),
+REFINED = {"HighArc": (70, 100), "VerticalSuplex": (45, 92), "ThunderFall": (57, 83),
            "HipToss": (25, 48), "BackDrop": (37, 84), "BodyBlow": (11, 30),
            "Cradle": (23, 25)}  # end the roll before the cover
 # The corner sheets have no separate recordings. Use a matching shared take.
@@ -33,7 +33,6 @@ CORNER_CLIPS = {
     "CornerShoulder": "BodyBlow", "CornerClub": "ShortForearm",
     "CornerInvert": "Trip", "CornerLift": "DrivingSlam",
     "CornerRearFlip": "BridgeThrow", "CornerBackDrop": "BackDrop",
-    "CornerBackHit": None,
 }
 
 
@@ -61,7 +60,7 @@ def enum(prefix, values, typename):
 
 def definition(action, actions):
     clip = CORNER_CLIPS.get(action, action)
-    take = actions[clip or action]
+    take = actions[clip]
     if clip in REFINED:
         contact, frames = REFINED[clip]
     else:
@@ -75,8 +74,8 @@ def definition(action, actions):
     landing = {"FaceDown": "FACE_DOWN", "Back": "ON_BACK", "Cradle": "ON_BACK",
                "Kneeling": "SEATED", "Seated": "SEATED"}.get(end, "UPRIGHT")
     label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", action)
-    pair = "PAIR_" + clip if clip else "PAIR_NONE"
-    pose = "ANIM_RECORDED" if clip else "ANIM_" + take["pose"]
+    pair = "PAIR_" + clip
+    pose = "ANIM_RECORDED"
     timing = "{%d, %d}" % ((contact * 60 + 12) // 24, (frames * 60 + 12) // 24)
     return f'    [CAT_{action}] = {{"{label}", {pose}, {pair}, {timing}, {landing}}},'
 

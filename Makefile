@@ -23,7 +23,7 @@ generate-moves:
 
 $(MOVE_TABLES): generate-moves
 
-SOURCES := main.c controls.c match.c moves.c scene.c arena.c fighter.c fighter_mesh.c sound.c
+SOURCES := main.c controls.c match.c moves.c scene.c arena.c fighter.c motion.c fighter_mesh.c sound.c
 ARTWORK := $(filter-out assets/face-volt.png assets/face-atlas.png,$(wildcard assets/*.png))
 SPRITES := $(patsubst assets/%.png,$(N64_MKDFS_ROOT)/%.sprite,$(ARTWORK))
 SAMPLES := $(patsubst assets/%.pcm,$(N64_MKDFS_ROOT)/%.pcm,$(wildcard assets/*.pcm))
@@ -45,9 +45,9 @@ $(TINY3D_GEN)/rsp/rsp_tiny3d.h: $(TINY3D_OVERLAYS)
 	mv "$@.tmp" "$@"
 endif
 
-$(BUILD_DIR)/wrestling-game.dfs: $(SPRITES) $(SAMPLES) $(N64_MKDFS_ROOT)/pairs.bin
+$(BUILD_DIR)/wrestling-game.dfs: $(SPRITES) $(SAMPLES) $(N64_MKDFS_ROOT)/roster.bin
 
-$(N64_MKDFS_ROOT)/pairs.bin: assets/pairs.bin
+$(N64_MKDFS_ROOT)/roster.bin: assets/roster.bin
 	@mkdir -p $(dir $@)
 	cp "$<" "$@"
 wrestling-game.z64: N64_ROM_TITLE = "Wrestling Game"
@@ -64,11 +64,16 @@ $(N64_MKDFS_ROOT)/%.pcm: assets/%.pcm
 
 HOST_CC ?= cc
 UNIT_TEST := $(BUILD_DIR)/match-test$(if $(filter Windows_NT,$(OS)),.exe)
-test: $(UNIT_TEST)
+MOTION_TEST := $(BUILD_DIR)/motion-test$(if $(filter Windows_NT,$(OS)),.exe)
+test: $(UNIT_TEST) $(MOTION_TEST)
 	./$(UNIT_TEST)
+	./$(MOTION_TEST)
 
-$(UNIT_TEST): $(MOVE_TABLES) tests/match_test.c controls.c controls.h match.c match.h moves.c assets/pairs.inc
-	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/match_test.c controls.c match.c moves.c -lm -o "$@"
+$(MOTION_TEST): $(MOVE_TABLES) tests/motion_test.c motion.c motion.h geometry.h match.h moves.c assets/pairs.inc assets/roster_clips.inc assets/roster.bin
+	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/motion_test.c motion.c moves.c -lm -o "$@"
+
+$(UNIT_TEST): $(MOVE_TABLES) tests/match_test.c controls.c controls.h match.c match.h moves.c motion.c motion.h geometry.h assets/pairs.inc assets/roster_clips.inc
+	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/match_test.c controls.c match.c moves.c motion.c -lm -o "$@"
 
 clean:
 	rm -rf $(BUILD_DIR) wrestling-game.z64
