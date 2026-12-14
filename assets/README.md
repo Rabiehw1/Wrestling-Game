@@ -16,11 +16,17 @@ Each wrestler has a separate mesh, bind positions, skin weights, walk cycle, sta
 
 | Wrestler | Design and motion sources |
 | --- | --- |
-| Blaze | The supplied Blaze-V17.glb provided the 1,800 triangles, both finger joints, all 11 two-bone blends and the complete 720-key Exchange at 24 Hz. That file contains one continuous performance. Its approach, guard, reach, hold, High Arc, receiving Thunder Fall and recovery supply playable segments. The separate punch, recoil and missing actions were authored or reconstructed. |
+| Blaze | The supplied Blaze-V17.glb provided the 1,800 triangles, both finger joints, all 11 two-bone blends and the complete 720-key Exchange at 24 Hz. That file contains one continuous performance. Its approach, guard, High Arc, receiving Thunder Fall and recovery supply playable segments. The separate punch, recoil and missing actions were authored or reconstructed. |
 | Thunder | The saved V17 geometry and materials provide the 1,800-triangle body. In the absence of the original Thunder GLB, corresponding V17 hand and arm vertices restore lost weights using Blaze’s matching rest geometry. The two surviving signature roles come from the V17 portion of the paired archive. The missing poses, fingers and motion are reconstructions. |
 | Volt Mercer | A newly sculpted 1.85 m model with a narrower waist, taped wrists, a forward left guard, a straight left and a 1.06 m stride. The original painted face, teal gear and boots are retained. |
 | Atlas Cinder | A new 1.96 m heavyweight model with wider shoulders and hips, elbow padding, a broad stance, a right hand and a 1.19 m stride. The original charcoal and copper gear and face maps are retained. |
-| Relampago | The original full red-and-gold masked mesh and the guard, jab, clinch, recoil and victory tracks come from the saved rig. The V17 design adds knuckle joints and animation, a lower walking stance, a 0.975 m step cycle and both grapple roles. |
+| Relampago | The original full red-and-gold masked mesh and the guard, jab, recoil and victory tracks come from the saved rig. The V17 design adds knuckle joints and animation, a lower walking stance, a 0.975 m step cycle and both grapple roles. |
+
+### Grapple animation
+
+The playable front and rear reaches and holds are newly authored. The full Blaze Exchange remains intact. Each of the 25 ordered matchups has four paired holds, including when the same wrestler appears twice. In the GLB exports, pair a clip such as `BodyLock_Lead_vs_Thunder` in Blaze’s file with `BodyLock_Receive_vs_Blaze` in Thunder’s file. Start both at the same origin and time.
+
+The initial reach makes contact at tick 9. Its first hold settles over the next 13 ticks. Keeping A down until tick 22 starts the strong transition from that same pose. The strong clip drops the hips and brings the hands together. Only the pressure and weight shifts repeat. The animator can adjust these phases in `tools/clinch.py`. It uses each actor’s own bones to place the feet and fit each grip to the other wrestler before export. The console streams the resulting keys as it does for a throw.
 
 ### Timing and recovery
 

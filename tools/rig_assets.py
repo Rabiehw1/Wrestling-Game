@@ -36,6 +36,8 @@ class Wrestler:
     # Skinning transforms indexed by frame and joint, before any stage placement.
     exchange: np.ndarray = None
     clips: dict = field(default_factory=dict)
+    clinch: dict = field(default_factory=dict)
+    pairs: dict = field(default_factory=dict)
 
     def influence(self, joints, weights):
         # One extra palette entry per distinct linear blend. Nothing is pruned.

@@ -44,8 +44,18 @@ Motion motion_match(const Match *m, int actor)
             t.heading = g->angle;
         } else {
             const Wrestler *other = &m->wrestler[1-g->owner];
-            t.track = rig->pair[g->rear ? PAIR_RearTie : PAIR_TiePressure][role];
-            t.frame = fmodf(g->elapsed*.4f,t.track.count-1);
+            HoldId hold = g->rear ? (g->strong ? HOLD_WaistLock : HOLD_RearControl)
+                                  : (g->strong ? HOLD_BodyLock : HOLD_CollarTie);
+            t.track = rig->clinch[m->lineup[1-actor]][hold][role];
+            // The first strong key is the exact last catch pose. Start its
+            // clock at promotion, and never loop back through the entry.
+            const int change = STRONG_TICKS - moves[GRAB].timing.contact;
+            const float start = g->strong ? CINCH_KEY : CATCH_KEY;
+            float key = g->strong ? fmaxf(0,g->elapsed-change)*.4f :
+                        g->elapsed < change ? start*g->elapsed/change :
+                        start+(g->elapsed-change)*.4f;
+            t.frame = key < start ? key : start+fmodf(key-start,t.track.count-1-start);
+            t.fade = g->strong ? 0 : 8;
             t.origin = v3((lead->x+other->x)*.5f,0,(lead->z+other->z)*.5f);
             t.heading = lead->angle;
         }
@@ -59,10 +69,10 @@ Motion motion_match(const Match *m, int actor)
         t.fade = 3;
     } else if (w->move==PUNCH || w->move==GRAB) {
         const bool punch = w->move==PUNCH;
-        t.track = rig->solo[punch ? CLIP_JAB : CLIP_GRAB];
-        // The fist and both hands reach their marks at different source keys.
-        const float contact = model==RELAMPAGO_MODEL ? (punch?8:12) :
-                              punch ? 4 : (t.track.count-1)*.5f;
+        SoloId id = punch ? CLIP_JAB :
+                    rear_grip(w,&m->wrestler[1-actor]) ? CLIP_REAR_GRAB : CLIP_GRAB;
+        t.track = rig->solo[id];
+        const float contact = punch && model==RELAMPAGO_MODEL ? 8 : 4;
         t.frame = timed(t.track.count-1,contact,moves[w->move].timing,w->age);
         t.fade = 4;
     } else if (w->recoil) {

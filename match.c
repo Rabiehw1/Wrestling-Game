@@ -108,11 +108,15 @@ MoveId clinch_signature(const Match *m)
     return wrestler_move(m->lineup[g->owner], grip_context(g), CMD_SPECIAL);
 }
 
+bool rear_grip(const Wrestler *a, const Wrestler *b)
+{
+    return (a->x-b->x)*cosf(b->angle) + (a->z-b->z)*sinf(b->angle) < -.35f;
+}
+
 static void grab(Match *m, int player)
 {
     Wrestler *a = &m->wrestler[player], *b = &m->wrestler[1-player];
-    const float dx = a->x - b->x, dz = a->z - b->z;
-    const bool rear = dx * cosf(b->angle) + dz * sinf(b->angle) < -.35f;
+    const bool rear = rear_grip(a,b);
     const bool corner = fminf(fabsf(b->x), fabsf(b->z)) >= boundary - .38f;
     m->clinch = (Clinch){.owner = player, .rear = rear, .corner = corner, .held = a->held};
     start_motion(a, NO_MOVE);

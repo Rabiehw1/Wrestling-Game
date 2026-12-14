@@ -89,6 +89,81 @@ static void check_join(const Rig *rig,PairId id,int role)
     }
 }
 
+static void joints(const Rig *r, Clip clip, float frame, V3 out[JOINTS])
+{
+    Pose pose=sample(clip,frame,v3(0,0,0),0);
+    SceneTransform mat[PALETTE];
+    motion_skin(r,&pose,mat);
+    for (int i=0;i<JOINTS;++i) out[i]=pivot(mat[i],r->bind[i]);
+}
+
+static void grip_tracks(int lead,int other,bool rear)
+{
+    const int change=STRONG_TICKS-moves[GRAB].timing.contact;
+    const HoldId quick=rear ? HOLD_RearControl : HOLD_CollarTie;
+    const HoldId strong=rear ? HOLD_WaistLock : HOLD_BodyLock;
+    // Exercise both controller orders, including two copies of the same model.
+    for (int owner=0;owner<2;++owner) {
+        Match m={.clinch={.owner=owner,.rear=rear,.corner=owner==1,.elapsed=change}};
+        m.lineup[owner]=lead;
+        m.lineup[1-owner]=other;
+        for (int i=0;i<2;++i) {
+            const Rig *r=&rigs[m.lineup[i]];
+            const Clip (*c)[2]=r->clinch[m.lineup[1-i]];
+            int role=i==owner?LEAD:RECEIVE;
+            m.clinch.strong=false;
+            m.clinch.elapsed=change;
+            Motion a=motion_match(&m,i);
+            assert(a.track.offset==c[quick][role].offset && a.frame>0);
+            m.clinch.strong=true;
+            Motion b=motion_match(&m,i);
+            assert(b.track.offset==c[strong][role].offset && b.frame==0);
+            assert(a.track.offset!=b.track.offset);
+            V3 start[JOINTS],end[JOINTS];
+            joints(r,a.track,a.frame,end);
+            joints(r,b.track,0,start);
+            for (int j=0;j<JOINTS;++j) assert(distance(start[j],end[j])<.001f);
+            // Neither loop may ever replay the reach or the level change.
+            for (int t=change+30;t<CLINCH_TICKS;++t) {
+                m.clinch.elapsed=t;
+                m.clinch.strong=false;
+                assert(motion_match(&m,i).frame>=a.frame);
+                m.clinch.strong=true;
+                assert(motion_match(&m,i).frame>=10);
+            }
+        }
+    }
+
+    const Rig *a=&rigs[lead], *b=&rigs[other];
+    for (int lock=0;lock<2;++lock) {
+        HoldId id=lock?strong:quick;
+        Clip ac=a->clinch[other][id][LEAD],bc=b->clinch[lead][id][RECEIVE];
+        assert(ac.count==bc.count);
+        V3 x[JOINTS],y[JOINTS],feet[2][JOINTS];
+        joints(a,ac,ac.count-1,feet[0]);
+        joints(b,bc,bc.count-1,feet[1]);
+        // Check the sustained portion of each grip against the other rig.
+        for (unsigned f=12;f<ac.count;++f) {
+            joints(a,ac,f,x);
+            joints(b,bc,f,y);
+            for (int j=12;j<=15;j+=3) {
+                assert(distance(x[j],feet[0][j])<.001f);
+                assert(distance(y[j],feet[1][j])<.001f);
+            }
+            if (lock) {
+                assert(distance(x[16],x[17])<.09f);
+                assert(x[1].y<a->bind[1].y-.19f);
+            } else if (rear) {
+                assert(distance(x[16],vmix(y[4],y[5],.76f))<.1f);
+            } else {
+                assert(distance(x[6],y[7])<.18f);
+                assert(distance(x[9],vmix(y[4],y[5],.5f))<.18f);
+                assert(x[16].y>x[17].y+.1f);
+            }
+        }
+    }
+}
+
 static void library(void)
 {
     for (int model=0;model<ROSTER_COUNT;++model) {
@@ -96,6 +171,13 @@ static void library(void)
         assert(r->stride>0 && r->mix_count<=PALETTE-JOINTS);
         for (int i=0;i<SOLO_COUNT;++i)
             if (i!=CLIP_EXCHANGE || r->solo[i].count) check_clip(r,r->solo[i]);
+        for (int partner=0;partner<ROSTER_COUNT;++partner) {
+            for (int hold=0;hold<HOLD_COUNT;++hold)
+                for (int role=0;role<2;++role)
+                    check_clip(r,r->clinch[partner][hold][role]);
+            grip_tracks(model,partner,false);
+            grip_tracks(model,partner,true);
+        }
         for (int j=1;j<PAIR_COUNT;++j) {
             for (int role=0;role<2;++role) {
                 assert(r->pair[j][role].count==pair_defs[j].frames);
@@ -141,6 +223,8 @@ static void role_selection(void)
             assert(motion.track.offset==r->solo[i==PUNCH?CLIP_JAB:CLIP_GRAB].offset);
             assert(motion.frame>0 && motion.frame<motion.track.count);
         }
+        a->x=-.8f;
+        assert(motion_match(&m,0).track.offset==r->solo[CLIP_REAR_GRAB].offset);
         m.clinch.owner=0;
         for (int move=GRAB+1;move<MOVE_COUNT;++move) {
             a->move=move;
@@ -181,6 +265,6 @@ int main(void)
     role_selection();
     transitions();
     fclose(bank);
-    printf("Passed: %u clips, %u keys, bone transforms, skin weights and paired recoveries.\n",clips,frames);
+    printf("Passed: %u clips, %u keys, front and rear grips, bone transforms, skin weights and paired recoveries.\n",clips,frames);
     return 0;
 }

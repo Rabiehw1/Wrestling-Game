@@ -83,6 +83,7 @@ typedef struct {
 
 typedef enum { MATCH_QUIET, MATCH_PUNCH, MATCH_IMPACT } MatchEvent;
 
+bool rear_grip(const Wrestler *a, const Wrestler *b);
 void match_start(Match *match, const FighterModel lineup[FIGHTERS]);
 MatchEvent match_update(Match *match, const Input input[FIGHTERS]);
 MoveId clinch_choice(const Match *match, const Input *direction, bool use_a);

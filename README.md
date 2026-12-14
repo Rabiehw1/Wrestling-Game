@@ -20,6 +20,13 @@ Walk close enough to make contact. An out-of-range punch or reach plays its anim
 
 Tap **A** for the quick list or keep the original **A** press held for about a third of a second for the strong list. Both start with the same reach. Once the strong list appears you can release **A**.
 
+| Starting position | Quick grapple | Strong grapple |
+| --- | --- | --- |
+| Face to face | Collar and elbow tie | Step in and clasp behind the lower back |
+| Behind | Control one arm and the waist | Bring both arms around the waist |
+
+Corners use the same grips with their own follow-up lists.
+
 The player who grabbed has four seconds to choose a move. Hold a D-pad direction to preview the move names, then press **A** again or press **B**. In a strong hold, flick the analog stick from neutral for the listed signature. Each wrestler keeps [36 follow-up assignments](docs/movesets.md), including front, rear and corner moves.
 
 An unused hold releases automatically. A wrestler who lands on the mat gets up automatically. There are no CPU decisions, pins, reversals, damage or momentum meters, or win conditions.

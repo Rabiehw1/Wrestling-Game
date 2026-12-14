@@ -69,8 +69,8 @@ test: $(UNIT_TEST) $(MOTION_TEST)
 	./$(UNIT_TEST)
 	./$(MOTION_TEST)
 
-$(MOTION_TEST): $(MOVE_TABLES) tests/motion_test.c motion.c motion.h geometry.h match.h moves.c assets/pairs.inc assets/roster_clips.inc assets/roster.bin
-	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/motion_test.c motion.c moves.c -lm -o "$@"
+$(MOTION_TEST): $(MOVE_TABLES) tests/motion_test.c motion.c motion.h geometry.h match.c match.h moves.c assets/pairs.inc assets/roster_clips.inc assets/roster.bin
+	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/motion_test.c motion.c match.c moves.c -lm -o "$@"
 
 $(UNIT_TEST): $(MOVE_TABLES) tests/match_test.c controls.c controls.h match.c match.h moves.c motion.c motion.h geometry.h assets/pairs.inc assets/roster_clips.inc
 	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/match_test.c controls.c match.c moves.c motion.c -lm -o "$@"

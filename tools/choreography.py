@@ -217,9 +217,6 @@ def standing(rig):
                      (24,key(rig,hips=(-.011,.005,.012),turn=1,nod=-2)),
                      (36,key(rig,hips=(-.012,-.013,-.029),turn=-4,nod=2)),(48,ready))
     walk = cycle(rig)
-    reach = key(rig,hands=((.603,1.395,.218),(.621,1.425,-.237)),hips=(.072,-.045,0),
-                pitch=10,turn=-s.twist,curl=(13,16),nod=6)
-    grab = sequence((0,ready),(4,reach),(5,reach),(9,ready))
     recoil = sequence((0,ready),(2,key(rig,hips=(-.085,-.028,.02),pitch=-24,turn=17,nod=-31,
                        hands=((.21,1.16,.43),(.33,1.27,-.382)),curl=(23,18))),
                        (5,key(rig,pitch=-5,nod=-9,turn=9)),(9,ready))
@@ -242,9 +239,6 @@ def standing(rig):
             rig.exchange[410,0,2,0],rig.exchange[410,0,0,0]))),5)
         walk = loop(in_place(native[2:24],-np.degrees(np.arctan2(
             rig.exchange[2,0,2,0],rig.exchange[2,0,0,0]))),3)
-        reach = in_place(native[41:51],-np.degrees(np.arctan2(
-            rig.exchange[48,0,2,0],rig.exchange[48,0,0,0])))
-        grab = np.concatenate([reach,reach[-2::-1]])
     if rig.name=='relampago':
         def archive(clip,close):
             src = rig.clips[clip]
@@ -252,7 +246,6 @@ def standing(rig):
         guard = archive('guard',46)
         jab = archive('jab',np.interp(np.arange(16),[0,6,10,15],[46,90,90,46]))
         recoil = archive('recoil',29)
-        grab = archive('clinch',np.interp(np.arange(35),[0,9,17,34],[46,15,48,46]))
         rig.clips['victory'] = archive('victory',74)
         del rig.clips['clinch']
     else:
@@ -262,14 +255,13 @@ def standing(rig):
         rig.clips['victory'] = sequence((0,ready),(14,up),(22,blend(up,ready,.13)),(34,up))
     duck = key(rig,hips=(0,-.175,0),pitch=32,nod=24,hands=((.52,1.22,.434),(.38,1.24,-.497)),
                feet=((.403,.264,.225),(-.156,0,-.225)),curl=(25,17))
-    rig.clips.update(guard=guard,walk=walk,jab=jab,grab=grab,recoil=recoil,
+    rig.clips.update(guard=guard,walk=walk,jab=jab,recoil=recoil,
                      enter=sequence((0,walk[0]),(12,duck),(21,key(rig,pitch=23)),(36,walk[0])))
 
 
 
 # Each actor gets independent lead, receiver and recovery tracks. These names
 # are also the identifiers used in the command sheets.
-HOLDS = ('TiePressure','RearTie')
 SEATED = ('SeatSnap','SnapToss','KneeFold')
 UPRIGHT = ('BodyBlow','ShortForearm','CollarSnap','TieKnee','ArmWrench',
            'CircuitBreaker','LightningJab','CornerBackHit')
@@ -359,34 +351,11 @@ def standard_pair(rig,name,role,saved,basis):
     return body_language(rig,retarget(sample,rig,basis))
 
 
-def hold(rig,role,rear):
-    # The front tie in the Exchange has a wider base than a rear waist lock.
-    if not rear and rig.exchange is not None and role==(0 if rig.name=='blaze' else 1):
-        native = rig.clips['exchange'][52:89]
-        # Keep the original actor's lateral pressure. Center the hold once.
-        heading = 180 if rig.exchange[52,0,0,0]*(-1 if role else 1) < 0 else 0
-        return loop(placed(native,heading),5)
-    if rear:
-        points = ((.565,1.08,.175),(.556,1.085,-.161)) if not role else ((.249,1.12,.23),(.18,1.18,-.23))
-    else:
-        points = ((.634,1.337,.259),(.654,1.405,-.137)) if not role else ((.613,1.419,.157),(.641,1.308,-.256))
-    s = STYLES[rig.name]
-    lean = 7 if not rear else 4
-    def pressure(delta,y,turn,grip):
-        return key(rig,hands=points,pitch=lean+delta*80,turn=turn-s.twist,hips=(delta,y,0),
-                   curl=(grip,grip+3),tilt=turn*.4,nod=lean+6)
-    light = pressure(.025,-.033,-3,48)
-    strong = pressure(.053,-.073,7,s.curl)
-    check = pressure(-.01,-.048,-6,51)
-    track = sequence((0,light),(9,check if role else strong),(18,light),
-                     (27,strong if role else check),(36,light))
-    return placed(track,0 if rear or not role else 180, (1 if role else -1)*(.27 if rear else .433))
-
-
 def new_contact(rig,name,role,tracks):
+    from clinch import CATCH
     count,hit = CUSTOM[name]
     rear = name=='CornerBackHit'
-    start = tracks['RearTie' if rear else 'TiePressure'][role][0]
+    start = tracks['RearControl' if rear else 'CollarTie'][role][CATCH]
     sign = 1 if role else -1
     angle = 180 if role and not rear else 0
     pos = sign*(.27 if rear else .345)
@@ -494,16 +463,18 @@ def choreography(roster):
                       [0,.868,.1246],[.0574,.5068,.2184],[0,.0896,.266],
                       [0,.868,-.1246],[.0574,.5068,-.2184],[0,.0896,-.266],
                       [.292,.86,.355],[.292,.86,-.355]])
+    from clinch import holds, reach
     for rig in roster.values():
         standing(rig)
+        rig.clips.update(grab=reach(rig,False),rear_grab=reach(rig,True))
+    holds(roster)
+    for rig in roster.values():
         rig.pairs = {}
-        for k in HOLDS:
-            rig.pairs[k] = [hold(rig,r,k=='RearTie') for r in range(2)]
         for k in guides:
             if k not in OMIT:
                 rig.pairs[k] = [standard_pair(rig,k,r,guides,basis) for r in range(2)]
         for k in CUSTOM:
-            rig.pairs[k] = [new_contact(rig,k,r,rig.pairs) for r in range(2)]
+            rig.pairs[k] = [new_contact(rig,k,r,rig.clinch[rig.name]) for r in range(2)]
     metadata = {}
     for name in roster['blaze'].pairs:
         lead = roster['thunder' if name=='ThunderFall' else 'blaze'].pairs[name][0]
@@ -511,7 +482,7 @@ def choreography(roster):
         pos,rot = forward(received,roster['thunder' if name=='HighArc' else 'blaze'].bind)
         # Head-to-hip only works lying down. In a seated pose the character
         # faces along the pelvis forward axis even when curled over the legs.
-        if name in SEATED or name in UPRIGHT or name in HOLDS:
+        if name in SEATED or name in UPRIGHT:
             facing = rot[-1,1,:,0]
         else:
             facing = pos[-1,1]-pos[-1,3]
@@ -519,7 +490,7 @@ def choreography(roster):
         bounds = []
         for rig in roster.values():
             tracks = rig.pairs[name]
-            if name not in UPRIGHT+HOLDS:
+            if name not in UPRIGHT:
                 tracks.append(recovery(rig,name,tracks[1],np.degrees(angle),guides,basis))
                 direction = received[-1,HIP,:3]-lead[-1,HIP,:3]
                 heading = np.degrees(np.arctan2(direction[2],direction[0]))

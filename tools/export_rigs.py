@@ -142,8 +142,12 @@ def export(rig,directory):
     mesh = doc.push('nodes',dict(name=name,mesh=0,skin=0))
     doc.json.update(scene=0,scenes=[dict(name=name,nodes=[mesh,0])])
     for key,t in rig.clips.items():
-        old = rig.name=='relampago' and key in ('victory','jab','recoil','guard','grab')
+        old = rig.name=='relampago' and key in ('victory','jab','recoil','guard')
         animation(doc,key.title(),t,18 if old else 24)
+    for opponent,holds in rig.clinch.items():
+        for key,tracks in holds.items():
+            for role,t in zip(('Lead','Receive'),tracks):
+                animation(doc,f'{key}_{role}_vs_{opponent.title()}',t,24)
     for key,tracks in rig.pairs.items():
         for role,t in zip(('Lead','Receive','GetUp','FollowThrough'),tracks):
             animation(doc,key+'_'+role,t,24 if role in ('Lead','Receive') else (len(t)-1)/.7)

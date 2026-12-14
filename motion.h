@@ -7,9 +7,10 @@
 // Additional palette entries are blends of these joints, never extra bones.
 enum { JOINTS = 18, PALETTE = 40, LEAD = 0, RECEIVE = 1, GET_UP = 2, FOLLOW_THROUGH = 3 };
 typedef enum {
-    CLIP_GUARD, CLIP_WALK, CLIP_JAB, CLIP_GRAB, CLIP_RECOIL,
+    CLIP_GUARD, CLIP_WALK, CLIP_JAB, CLIP_GRAB, CLIP_REAR_GRAB, CLIP_RECOIL,
     CLIP_ENTER, CLIP_VICTORY, CLIP_EXCHANGE, SOLO_COUNT
 } SoloId;
+typedef enum { HOLD_CollarTie, HOLD_BodyLock, HOLD_RearControl, HOLD_WaistLock, HOLD_COUNT } HoldId;
 typedef struct { unsigned offset, count; } Clip;
 typedef struct { unsigned char a, b; float weight; } SkinMix;
 typedef struct {
@@ -18,6 +19,7 @@ typedef struct {
     int mix_count;
     SkinMix mix[PALETTE-JOINTS];
     Clip solo[SOLO_COUNT];
+    Clip clinch[ROSTER_COUNT][HOLD_COUNT][2];
     Clip pair[PAIR_COUNT][4];
 } Rig;
 extern const Rig rigs[ROSTER_COUNT];
