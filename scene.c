@@ -75,8 +75,8 @@ static void draw_geometry(void)
         unsigned last_flags=0;
         for (uint16_t item=heads[i];item!=END;item=frame->draw[item].next) {
             const Draw *draw=&frame->draw[item];
-            // The authored meshes and Tiny3D use opposite screen winding conventions.
-            const unsigned draw_flags=flags|(draw->cull?T3D_FLAG_CULL_FRONT:0);
+            // Indexed meshes store outward-facing triangles.
+            const unsigned draw_flags=flags|(draw->cull?T3D_FLAG_CULL_BACK:0);
             if (last_flags!=draw_flags) {
                 t3d_state_set_drawflags(draw_flags);
                 last_flags=draw_flags;
@@ -371,7 +371,7 @@ rspq_block_t *scene_build_skin(const SceneSkinPart *parts,int count,int bones)
             if (part->material!=material) continue;
             if (!active) {
                 select_material(material);
-                t3d_state_set_drawflags(T3D_FLAG_SHADED|T3D_FLAG_DEPTH|T3D_FLAG_CULL_FRONT|
+                t3d_state_set_drawflags(T3D_FLAG_SHADED|T3D_FLAG_DEPTH|T3D_FLAG_CULL_BACK|
                                         (material==SOLID?0:T3D_FLAG_TEXTURED));
                 active=true;
             }
