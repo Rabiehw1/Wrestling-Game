@@ -1,3 +1,5 @@
+> **Historical record.** These results and commands apply to older revisions. See the [current build and code checks](../README.md#build-and-code-checks).
+
 # Phase 0 and 1 verification
 
 ## Baseline and budgets

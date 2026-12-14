@@ -2,7 +2,7 @@ N64_INST ?= /opt/libdragon
 BUILD_DIR := build
 N64_ROM_ELFCOMPRESS ?= 0
 N64_MKDFS_ROOT = $(BUILD_DIR)/arena-assets
-ifeq ($(filter test flow validate-moves,$(MAKECMDGOALS)),)
+ifeq ($(filter test clean generate-moves,$(MAKECMDGOALS)),)
 include $(N64_INST)/include/n64.mk
 TINY3D := third_party/tiny3d
 TINY3D_SRC := $(TINY3D)/t3d
@@ -16,15 +16,14 @@ endif
 PYTHON ?= python3
 MOVE_TABLES := $(BUILD_DIR)/move_types.h $(BUILD_DIR)/move_ids.inc $(BUILD_DIR)/move_sets.inc $(BUILD_DIR)/move_defs.inc
 
-# Validate even on incremental builds (including deleted profiles).
-.PHONY: validate-moves
-validate-moves:
+# Generate the follow-up table once, including during a parallel build.
+.PHONY: generate-moves
+generate-moves:
 	$(PYTHON) tools/movesets.py $(BUILD_DIR)
 
-$(MOVE_TABLES): validate-moves
-	@test -f "$@"
+$(MOVE_TABLES): generate-moves
 
-SOURCES := main.c match.c moves.c opponent.c scene.c arena.c fighter.c fighter_mesh.c sound.c
+SOURCES := main.c controls.c match.c moves.c scene.c arena.c fighter.c fighter_mesh.c sound.c
 ARTWORK := $(filter-out assets/face-volt.png assets/face-atlas.png,$(wildcard assets/*.png))
 SPRITES := $(patsubst assets/%.png,$(N64_MKDFS_ROOT)/%.sprite,$(ARTWORK))
 SAMPLES := $(patsubst assets/%.pcm,$(N64_MKDFS_ROOT)/%.pcm,$(wildcard assets/*.pcm))
@@ -32,7 +31,7 @@ SAMPLES := $(patsubst assets/%.pcm,$(N64_MKDFS_ROOT)/%.pcm,$(wildcard assets/*.p
 $(SOURCES:%.c=$(BUILD_DIR)/%.o): $(MOVE_TABLES)
 all: wrestling-game.z64
 $(BUILD_DIR)/wrestling-game.elf: $(SOURCES:%.c=$(BUILD_DIR)/%.o) $(TINY3D_OBJECTS)
-ifeq ($(filter test flow validate-moves,$(MAKECMDGOALS)),)
+ifeq ($(filter test clean generate-moves,$(MAKECMDGOALS)),)
 $(TINY3D_OVERLAYS): $(TINY3D_SRC)/rsp/rspq_triangle.inc
 $(TINY3D_OBJ)/t3d.o: $(TINY3D_GEN)/rsp/rsp_tiny3d.h
 $(TINY3D_GEN)/rsp/rsp_tiny3d.h: $(TINY3D_OVERLAYS)
@@ -64,34 +63,16 @@ $(N64_MKDFS_ROOT)/%.pcm: assets/%.pcm
 	cp "$<" "$@"
 
 HOST_CC ?= cc
-HOST_TEST := $(BUILD_DIR)/match-test$(if $(filter Windows_NT,$(OS)),.exe)
+UNIT_TEST := $(BUILD_DIR)/match-test$(if $(filter Windows_NT,$(OS)),.exe)
+test: $(UNIT_TEST)
+	./$(UNIT_TEST)
 
-RING_TEST := $(BUILD_DIR)/ring-test$(if $(filter Windows_NT,$(OS)),.exe)
-FLOW_SIM := $(BUILD_DIR)/flow-sim$(if $(filter Windows_NT,$(OS)),.exe)
-
-test: $(HOST_TEST) $(RING_TEST)
-	$(PYTHON) -B tests/movesets_test.py
-	./$(HOST_TEST)
-	./$(RING_TEST)
-
-$(RING_TEST): $(MOVE_TABLES) tests/ring_test.c match.c ring_states.inc moves.c assets/pairs.inc match.h
-	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/ring_test.c match.c moves.c -lm -o "$@"
-
-$(HOST_TEST): $(MOVE_TABLES) tests/match_test.c match.c ring_states.inc moves.c assets/pairs.inc opponent.c match.h opponent.h
-	@mkdir -p $(dir $@)
-	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/match_test.c match.c moves.c opponent.c -lm -o "$@"
-
-# Plays CPU-vs-CPU matches and fails if the match flow leaves its target ranges.
-flow: $(FLOW_SIM)
-	./$(FLOW_SIM)
-
-$(FLOW_SIM): $(MOVE_TABLES) tests/flow_sim.c match.c ring_states.inc moves.c assets/pairs.inc opponent.c match.h opponent.h
-	@mkdir -p $(dir $@)
-	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/flow_sim.c match.c moves.c opponent.c -lm -o "$@"
+$(UNIT_TEST): $(MOVE_TABLES) tests/match_test.c controls.c controls.h match.c match.h moves.c assets/pairs.inc
+	$(HOST_CC) -std=c17 -O2 -Wall -Wextra -Werror -I. tests/match_test.c controls.c match.c moves.c -lm -o "$@"
 
 clean:
 	rm -rf $(BUILD_DIR) wrestling-game.z64
 
 .DEFAULT_GOAL := all
-.PHONY: all clean test flow
+.PHONY: all clean test
 -include $(wildcard $(BUILD_DIR)/*.d $(TINY3D_OBJ)/*.d $(TINY3D_OBJ)/rsp/*.d)

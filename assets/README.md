@@ -20,7 +20,7 @@ Volt and Atlas use body geometry adapted from the supplied Relampago.glb. The im
 
 ## Relampago's playable design
 
-Relampago uses the supplied rigged GLB's full red-and-gold costume, mask, and original materials. His guard, jab, clinch, recoil, and victory clips come from that file. Movement and pin poses use the shared match rig. The portrait is rendered from the supplied mesh. Run the following with Python, NumPy, and Pillow to rebuild the derived assets.
+Relampago uses the supplied rigged GLB's full red-and-gold costume, mask, and original materials. His guard, jab, clinch, recoil, and victory clips come from that file. Walking and grapple poses use the shared match rig. The portrait is rendered from the supplied mesh. Run the following with Python, NumPy, and Pillow to rebuild the derived assets.
 
     python tools/import_relampago_rig.py "path/to/Relampago-Rigged.glb" assets/relampago_rig.inc assets/portrait-relampago.png
 

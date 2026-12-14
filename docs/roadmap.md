@@ -1,3 +1,5 @@
+> **Historical plan.** The [current controls](../README.md) cover walking, punching and grappling. The milestones below describe the earlier design.
+
 # Wrestling Game development roadmap
 
 ## Starting point and release scope

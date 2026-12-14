@@ -1,50 +1,36 @@
 # Wrestling Game
 
-An original 3D Nintendo 64 wrestling game. Pick Volt Mercer, Atlas Cinder, Relampago, Blaze, or Thunder for a singles match at Breakwater Arena against the CPU or a second player.
+An original 3D Nintendo 64 game at Breakwater Arena. The current version focuses on walking, punching and grappling. Both controller ports use the same controls. With just one controller, the other wrestler stays idle and reacts to contact. Play continues until you return to the roster.
 
-## Controls
+## Enter the ring
 
-| Where | Nintendo 64 inputs |
-| --- | --- |
-| Title | **Start** opens the roster. **A** starts the entrance showcase. |
-| Roster | **D-pad / stick** picks a wrestler. **A** confirms the highlighted slot and queues the entrances after both picks. **L** switches between CPU and local play. **R** changes the CPU difficulty. **Start** begins a match with the displayed lineup. |
-| Entrance | **B** opens or closes the bio. **A** advances. **Start** skips. |
-| Standing | Move with the D-pad. Flick the stick to taunt. Tap **A** near the opponent to grapple or hold **A** for a strong grapple. Tap **B** to strike, hold **B** for a heavy strike, or press **A+B** together. Directions and distance select variants. |
-| Clinch | Press **A** or **B** with neutral, left/right, up or down. Start behind the opponent for a rear tie. In a strong tie, flick the stick for a special when Momentum is ready. |
-| Running | Hold **C-Down** to run. Use **B**, **A+B** or **A** for a running attack or grab. |
-| Defense | Time **L** to reverse an incoming move. **R** also reverses during an incoming attack. A missed L reversal briefly leaves you open. |
-| Ground | **B** attacks a downed opponent. **A** uses a head or leg move based on approach. Flick the stick for a ground special. **L** or **Z** covers when eligible. |
-| Finish | Land attacks and counters to build Momentum. **R** is a finisher shortcut when ready and the opponent is idle. |
-| Whips | Press **C-Down** in a grapple. Aim diagonally for a corner. **C-Left** turns a tie and **R** releases it. |
-| Ground control | **C-Left** turns or seats a downed opponent. Escape submissions with six **A** or **B** taps or crawl to the ropes. **R** releases a hold. |
-| Ring edges | **C-Up** climbs at a corner or crosses the ropes. From the apron, hold **C-Down** and press **C-Up** to step to the floor. |
-| Partner | Hold **C-Right** with **A** or **B** for an assist. |
-| On your back | Press **B** once when the pin meter's marker crosses gold. A press before or after gold uses up that count's kickout, so wait for the next count. A fresh defender automatically escapes a non-finisher cover after one count. |
-| Results | **Start** rematches the current lineup. **B** returns to the roster. |
+Press **Start** on the title screen to open the roster, then **Start** again to enter the ring with the displayed lineup. To change the lineup, choose with the D-pad or stick and confirm each wrestler with **A**. Confirming both picks plays their entrances. **Start** skips the entrances. During play, **Start** returns to the roster.
 
-Local matches use Nintendo 64 controller ports 1 and 2. The CPU mode uses port 1. Each wrestler's HUD shows Momentum and damage to the head, arms, body, and legs. Leg damage slows movement and arm damage makes grapples harder to hold.
+## Three standing actions
 
-## Match flow
+| Action | Input | Result |
+| --- | --- | --- |
+| Walk | D-pad or analog stick | Move around the ring. Diagonal movement has the same speed limit. |
+| Punch | Press **B** | Throw one punch immediately. A hit makes the other wrestler recoil. Holding the button does not repeat the punch. |
+| Grapple | Press **A** | Reach for the other wrestler. If the reach connects, both wrestlers lock up and the move choices appear. |
 
-Matches build in stages instead of ending after a few moves.
+Walk close enough to make contact. An out-of-range punch or reach plays its animation and misses.
 
-- **Damage builds slowly.** Moves deal a share of their listed wear, and the same move repeated back to back does half as much each time.
-- **Momentum swings both ways.** Landing moves raises it, taking them lowers it, and a reversal costs the attacker. A wrestler well ahead on momentum gets an earlier reversal window; a beaten one gets a later one.
-- **Tie-ups are contested.** Press **A** as the opponent's grab lands to fight it; the wrestler with more momentum and less damage wins the tie-up.
-- **Pins need a worn opponent.** A fresh wrestler kicks out at two automatically, even after a finisher. Kicking out late in a match fires the wrestler up: a momentum surge, shorter staggers and an earlier reversal window for a few seconds.
-- **Getting up takes longer as damage builds**, and the attacker always gets a moment to follow up after a big move.
-- **The CPU plays the match in phases:** it feels out the opponent early, works its preferred body part, follows up on downed opponents, saves pins for worn opponents and finishers for the closing stretch, and reverses more when it has momentum.
+## Choose a move after grabbing
 
-## Wrestler move sets
+Tap **A** for the quick list or keep the original **A** press held for about a third of a second for the strong list. Both start with the same reach. Once the strong list appears you can release **A**.
 
-Every wrestler must fill all 139 [move slots](moves/slots.csv), including provisional inputs.
-See [adding a wrestler](docs/movesets.md) for the template workflow, validation and complete match controls.
+The player who grabbed has four seconds to choose a move. Hold a D-pad direction to preview the move names, then press **A** again or press **B**. In a strong hold, flick the analog stick from neutral for the listed signature. Each wrestler keeps [36 follow-up assignments](docs/movesets.md), including front, rear and corner moves.
 
-## Build and test
+An unused hold releases automatically. A wrestler who lands on the mat gets up automatically. There are no CPU decisions, pins, reversals, damage or momentum meters, or win conditions.
 
-With Python 3.9+ installed, in a libdragon toolchain shell, run `make` at the repository root. It produces `wrestling-game.z64`. Run `make test` with a host C compiler to check the match rules without launching the emulator. Run `make flow` to play 250 CPU-vs-CPU matches headlessly and check match length, control changes, reversals and near falls against target ranges. On Windows with MSYS2 UCRT64, use `make test HOST_CC=gcc`.
+## Build and code checks
 
-The arena uses depth-buffered geometry, textured crowds and ring surfaces, articulated wrestlers, and a tracking camera. The bundled [Tiny3D renderer](third_party/tiny3d/README.md) runs geometry transforms on the RSP. Matches present every other video retrace, targeting 30 FPS on NTSC and 25 FPS on PAL. Controls are still sampled on every retrace. See the [development roadmap](docs/roadmap.md), [Phase 0 and 1 verification](docs/phase-0-1.md), and [asset provenance](assets/README.md).
+With Python 3.9+ and a libdragon toolchain, run `make` to produce `wrestling-game.z64`. Run `make clean` first if your existing build directory contains files from an older version.
+
+Run `make test` with Python and a host C compiler for the input, match and grapple table unit tests. On Windows with MSYS2 UCRT64 use `make test HOST_CC=gcc`. These tests run without graphics, an emulator or the game executable. Humans handle playtesting.
+
+The renderer uses [Tiny3D](third_party/tiny3d/README.md) and the [original arena assets](assets/README.md). The game samples both controllers on each video retrace.
 
 ## Wrestlers and entrances
 
@@ -74,15 +60,8 @@ Relampago grew up running lights at a neighborhood ring. An empty card gave him 
 
 **Flash of Lightning.** Gold sparks and lightning frame the ramp. Relampago steps through the ropes and raises both hands as the arena lights come up.
 
-Relampago uses the supplied jab animation for his standing strike and the final burst of Lightning Jab. The fist reaches full extension on the contact tick. His hit reaction and celebration also use the supplied clips.
+Relampago uses the supplied jab and recoil animations.
 
 ### Blaze and Thunder
 
-Pick Blaze on the fourth card and Thunder on the fifth. Press **Start** to jump into the match or confirm both picks with **A** for entrances. For a signature move, build 70 Momentum, hold **A** for a strong front grapple, then flick the stick.
-
-| Wrestler | Signature | CPU preference | Entrance |
-| --- | --- | --- | --- |
-| Blaze | High Arc | Arms | Brush Fire |
-| Thunder | Thunder Fall | Body | Rolling Thunder |
-
-The game plays synchronized lead and receiver tracks for the recorded grapples and covers. High Arc and Thunder Fall use the V17 Exchange takes. Other actions still use a mix of recorded and procedural poses. The CPU waits for 85 total damage or a finisher before covering. Below 55 damage, a non-finisher cover breaks automatically after one count.
+Blaze enters to Brush Fire and uses High Arc in a strong front grapple. Thunder enters to Rolling Thunder and uses Thunder Fall.
