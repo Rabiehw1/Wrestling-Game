@@ -26,7 +26,9 @@ Each wrestler has a separate mesh, bind positions, skin weights, walk cycle, sta
 
 The playable front and rear reaches and holds are newly authored. The full Blaze Exchange remains intact. Each of the 25 ordered matchups has four paired holds, including when the same wrestler appears twice. In the GLB exports, pair a clip such as `BodyLock_Lead_vs_Thunder` in Blaze’s file with `BodyLock_Receive_vs_Blaze` in Thunder’s file. Start both at the same origin and time.
 
-The initial reach makes contact at tick 9. Its first hold settles over the next 13 ticks. Keeping A down until tick 22 starts the strong transition from that same pose. The strong clip drops the hips and brings the hands together. Only the pressure and weight shifts repeat. The animator can adjust these phases in `tools/clinch.py`. It uses each actor’s own bones to place the feet and fit each grip to the other wrestler before export. The console streams the resulting keys as it does for a throw.
+The hands open outside the guard before contact at tick 9. In front, the lead hooks a hand over the shoulder as the other wrestler brings a forearm up underneath. From behind, the lead catches the upper arm and wraps the waist. Both holds settle over the next 13 ticks. Keeping A down until tick 22 starts the strong transition from that same pose. The lead tucks an elbow, drops the hips and joins both hands.
+
+During the hold the lead draws in, then the other wrestler braces. Only these grip adjustments and weight shifts repeat. The animator can adjust these phases in `tools/clinch.py`. It uses each actor’s own bones to place the feet and fit each grip to the other wrestler before export. The console streams the resulting keys as it does for a throw.
 
 ### Timing and recovery
 

@@ -139,16 +139,27 @@ static void grip_tracks(int lead,int other,bool rear)
         HoldId id=lock?strong:quick;
         Clip ac=a->clinch[other][id][LEAD],bc=b->clinch[lead][id][RECEIVE];
         assert(ac.count==bc.count);
-        V3 x[JOINTS],y[JOINTS],feet[2][JOINTS];
-        joints(a,ac,ac.count-1,feet[0]);
-        joints(b,bc,bc.count-1,feet[1]);
-        // Check the sustained portion of each grip against the other rig.
-        for (unsigned f=12;f<ac.count;++f) {
+        V3 x[JOINTS],y[JOINTS],plant[2][JOINTS];
+        joints(a,ac,ac.count-1,plant[0]);
+        joints(b,bc,bc.count-1,plant[1]);
+        const int elbow=rear?5:8;
+        float lift=0,draw=0,brace=0;
+        for (unsigned f=0;f<ac.count;++f) {
             joints(a,ac,f,x);
             joints(b,bc,f,y);
+            // Leave clearance between elbows, particularly on the way into the body lock.
+            assert(distance(x[5],y[elbow])>.14f);
+            if (f<12) {
+                lift=fmaxf(lift,x[6].y-plant[0][6].y);
+                continue;
+            }
+            // Measure arm travel relative to the shoulder, excluding body translation.
+            draw=fmaxf(draw,distance(vsub(x[6],x[4]),vsub(plant[0][6],plant[0][4])));
+            brace=fmaxf(brace,distance(vsub(y[elbow],y[elbow-1]),
+                                      vsub(plant[1][elbow],plant[1][elbow-1])));
             for (int j=12;j<=15;j+=3) {
-                assert(distance(x[j],feet[0][j])<.001f);
-                assert(distance(y[j],feet[1][j])<.001f);
+                assert(distance(x[j],plant[0][j])<.001f);
+                assert(distance(y[j],plant[1][j])<.001f);
             }
             if (lock) {
                 assert(distance(x[16],x[17])<.09f);
@@ -161,6 +172,9 @@ static void grip_tracks(int lead,int other,bool rear)
                 assert(x[16].y>x[17].y+.1f);
             }
         }
+        if (!rear && !lock) assert(lift>.06f);
+        assert(draw > (lock ? .03f : .05f));
+        assert(brace > (lock ? .025f : .06f));
     }
 }
 
@@ -171,6 +185,13 @@ static void library(void)
         assert(r->stride>0 && r->mix_count<=PALETTE-JOINTS);
         for (int i=0;i<SOLO_COUNT;++i)
             if (i!=CLIP_EXCHANGE || r->solo[i].count) check_clip(r,r->solo[i]);
+        for (int i=CLIP_GRAB;i<=CLIP_REAR_GRAB;++i) {
+            V3 open[JOINTS],reach[JOINTS];
+            joints(r,r->solo[i],2,open);
+            joints(r,r->solo[i],4,reach);
+            assert(reach[6].z-reach[9].z > open[6].z-open[9].z+.12f);
+            if (i==CLIP_GRAB) assert(reach[6].y>open[6].y+.15f);
+        }
         for (int partner=0;partner<ROSTER_COUNT;++partner) {
             for (int hold=0;hold<HOLD_COUNT;++hold)
                 for (int role=0;role<2;++role)
