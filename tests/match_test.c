@@ -217,7 +217,21 @@ static int grapple_tables(void)
                 Match chosen = m;
                 match_update(&chosen, selection);
                 assert(chosen.wrestler[0].move==move);
-                chosen.wrestler[0].age = def->timing.duration-1;
+                const MoveTiming timing = motion_timing(&chosen.clinch,def);
+                if (move==CAT_VerticalSuplex) {
+                    assert(timing.contact==(m.clinch.strong ? 127 : 113));
+                    assert(timing.duration==(m.clinch.strong ? 244 : 230));
+                    chosen.wrestler[0].age = timing.contact-2;
+                    assert(match_update(&chosen,(Input[FIGHTERS]){0})==MATCH_QUIET);
+                    assert(match_update(&chosen,(Input[FIGHTERS]){0})==MATCH_IMPACT);
+                    assert(match_update(&chosen,(Input[FIGHTERS]){0})==MATCH_QUIET);
+                    chosen.wrestler[0].age = timing.duration-2;
+                    match_update(&chosen,(Input[FIGHTERS]){0});
+                    assert(chosen.clinch.owner==0 && chosen.wrestler[0].move==move);
+                } else {
+                    assert(timing.duration==def->timing.duration && timing.contact==def->timing.contact);
+                }
+                chosen.wrestler[0].age = timing.duration-1;
                 match_update(&chosen, (Input[FIGHTERS]){0});
                 assert(chosen.clinch.owner==-1 && chosen.wrestler[0].move==NO_MOVE);
                 assert((chosen.wrestler[1].rise>0) == (def->landing!=UPRIGHT));

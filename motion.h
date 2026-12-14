@@ -21,6 +21,7 @@ typedef struct {
     Clip solo[SOLO_COUNT];
     Clip clinch[ROSTER_COUNT][HOLD_COUNT][2];
     Clip pair[PAIR_COUNT][4];
+    Clip strong_suplex[ROSTER_COUNT][2];
 } Rig;
 extern const Rig rigs[ROSTER_COUNT];
 
@@ -47,6 +48,7 @@ typedef struct {
     Pose from, current;
 } MotionPlayer;
 
+MoveTiming motion_timing(const Clinch *grip, const Move *move);
 Motion motion_match(const Match *match, int actor);
 unsigned motion_offset(Motion motion, float *fraction);
 void motion_sample(MotionPlayer *player, unsigned tick, Motion motion, float fraction,

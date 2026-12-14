@@ -30,6 +30,12 @@ The hands open outside the guard before contact at tick 9. In front, the lead ho
 
 During the hold the lead draws in, then the other wrestler braces. Only these grip adjustments and weight shifts repeat. The animator can adjust these phases in `tools/clinch.py`. It uses each actor’s own bones to place the feet and fit each grip to the other wrestler before export. The console streams the resulting keys as it does for a throw.
 
+### Strong vertical suplex
+
+`tools/suplex.py` fits a separate throw to each ordered pairing. For example, start `StrongVerticalSuplex_Lead_vs_Thunder` from Blaze alongside `StrongVerticalSuplex_Receive_vs_Blaze` from Thunder. Both clips use one key per 60 Hz match tick. The first key comes from the body lock. A short blend joins it to the hold currently on screen.
+
+The hands shift to the hip and neck as the receiver’s arm comes over the shoulder. The lead dips at tick 36, lifts, pauses near vertical at tick 78 and arches back. Impact occurs at tick 127 (2.12 seconds). The extra 14 ticks allow for the grip change. The last key at tick 244 matches the existing recovery. Atlas and Thunder retain the quick version with impact at tick 113.
+
 ### Timing and recovery
 
 The motion bank stores the uncut Blaze performance alongside the playable clips. Movement under player control removes horizontal travel from the selected walking keys. Full input advances one stride in a 24 Hz key cycle. Smaller stick inputs reduce travel and advance the legs proportionally. Punch and reach clips align their contact keys with the input timings. Changes between clips blend local rotations and root positions. Skin matrices are calculated from each wrestler’s own bind pose.

@@ -13,6 +13,17 @@ The D-pad changes the two names shown during a hold. The analog stick selects th
 
 The last slot in each strong group is the stick move. The 36 slots per wrestler include repeated assignments. For example, in a quick front hold, Up+B selects Hip Toss for Volt and Vertical Suplex for Atlas.
 
+## Vertical suplex
+
+Start face to face outside a corner. Hold **A** until the strong list appears, release it, then use the D-pad and the indicated button.
+
+| Wrestler | Strong front hold | Quick front hold |
+| --- | --- | --- |
+| Blaze, Volt Mercer, Relámpago | Up + A | No vertical suplex |
+| Atlas Cinder, Thunder | Up + B | Up + B |
+
+The strong version starts with a body lock. The lead moves one hand to the hip and circles the other arm around the head. The receiver brings an arm over the lead’s shoulder before the lift. The quick version keeps its shorter entry.
+
 ## Source data
 
 The [slot list](../moves/slots.csv), [action catalog](../moves/actions.csv) and [wrestler sheets](../moves/wrestlers/) preserve the original 139-slot inventory. Only the eight hold contexts in the table above are compiled as follow-ups. The other rows remain source data. All five wrestlers use the same standing buttons. Their walking, punch, reach and contact tracks are stored per wrestler.

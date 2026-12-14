@@ -29,6 +29,8 @@ Corners use the same grips with their own follow-up lists.
 
 The player who grabbed has four seconds to choose a move. Hold a D-pad direction to preview the move names, then press **A** again or press **B**. In a strong hold, flick the analog stick from neutral for the listed signature. Each wrestler keeps [36 follow-up assignments](docs/movesets.md), including front, rear and corner moves.
 
+For the **strong vertical suplex**, face the opponent away from a corner and hold **A** until the strong list appears. Release **A**, then press **D-pad Up + A** with Blaze, Volt or Relámpago, or **D-pad Up + B** with Atlas or Thunder. The lead changes grips, dips, lifts the other wrestler overhead, pauses and arches back into the landing.
+
 An unused hold releases automatically. A wrestler who lands on the mat gets up automatically. There are no CPU decisions, pins, reversals, damage or momentum meters, or win conditions.
 
 ## Build and code checks

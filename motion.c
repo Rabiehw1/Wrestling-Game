@@ -11,6 +11,22 @@ static float timed(float last, float impact, MoveTiming timing, int age)
     return impact + (last-impact)*end;
 }
 
+static bool strong_suplex(const Clinch *grip, const Move *move)
+{
+    return grip->strong && move->pair == PAIR_VerticalSuplex;
+}
+
+// Keep the impact event, camera and release on the same clock as the two tracks.
+MoveTiming motion_timing(const Clinch *grip, const Move *move)
+{
+    MoveTiming timing = move->timing;
+    if (strong_suplex(grip,move)) {
+        timing.contact += SUPLEX_TRANSFER;
+        timing.duration += SUPLEX_TRANSFER;
+    }
+    return timing;
+}
+
 static float pair_frame(const Wrestler *actor)
 {
     const Move *move = &moves[actor->move];
@@ -38,8 +54,15 @@ Motion motion_match(const Match *m, int actor)
         const Wrestler *lead = &m->wrestler[g->owner];
         const int role = actor == g->owner ? LEAD : RECEIVE;
         if (lead->move != NO_MOVE) {
-            t.track = rig->pair[moves[lead->move].pair][role];
-            t.frame = pair_frame(lead);
+            const Move *move = &moves[lead->move];
+            if (strong_suplex(g,move)) {
+                // Matchup-specific grips and the fall are sampled at 60 Hz.
+                t.track = rig->strong_suplex[m->lineup[1-actor]][role];
+                t.frame = lead->age;
+            } else {
+                t.track = rig->pair[move->pair][role];
+                t.frame = pair_frame(lead);
+            }
             t.origin = v3(g->stage_x,0,g->stage_z);
             t.heading = g->angle;
         } else {

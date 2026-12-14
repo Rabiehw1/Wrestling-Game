@@ -183,13 +183,14 @@ static MatchEvent update_clinch(Match *m, const Input inputs[FIGHTERS])
     Wrestler *b = &m->wrestler[1-g->owner];
     if (a->move != NO_MOVE) {
         const Move *move = &moves[a->move];
+        const MoveTiming timing = motion_timing(g,move);
         ++a->age;
         if (b->recoil) --b->recoil;
-        if (a->age == move->timing.contact) {
+        if (a->age == timing.contact) {
             if (!move->pair) b->recoil = RECOIL_TICKS;
             return move->landing == UPRIGHT ? MATCH_PUNCH : MATCH_IMPACT;
         }
-        if (a->age >= move->timing.duration) release_grip(m);
+        if (a->age >= timing.duration) release_grip(m);
         return MATCH_QUIET;
     }
 

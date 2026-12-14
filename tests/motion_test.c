@@ -178,6 +178,62 @@ static void grip_tracks(int lead,int other,bool rear)
     }
 }
 
+static void suplex_tracks(int lead, int other)
+{
+    const Rig *a=&rigs[lead], *b=&rigs[other];
+    Clip ac=a->strong_suplex[other][LEAD],bc=b->strong_suplex[lead][RECEIVE];
+    const Move *move=&moves[CAT_VerticalSuplex];
+    const bool use_b=lead==ATLAS_MODEL || lead==THUNDER_MODEL;
+    assert(wrestler_move(lead,CTX_FRONT_STRONG,use_b?CMD_UP_B:CMD_UP_A)==CAT_VerticalSuplex);
+    assert(ac.count==bc.count);
+    for (int owner=0;owner<2;++owner) {
+        Match m={.clinch={.owner=owner,.strong=true}};
+        m.lineup[owner]=lead;
+        m.lineup[1-owner]=other;
+        m.wrestler[owner].move=CAT_VerticalSuplex;
+        MoveTiming timing=motion_timing(&m.clinch,move);
+        assert(ac.count==(unsigned)timing.duration+1);
+        m.wrestler[owner].age=timing.contact;
+        Motion x=motion_match(&m,owner),y=motion_match(&m,1-owner);
+        assert(x.track.offset==ac.offset && y.track.offset==bc.offset);
+        assert(x.frame==timing.contact && y.frame==x.frame);
+        m.clinch.strong=false;
+        m.wrestler[owner].age=move->timing.contact;
+        x=motion_match(&m,owner);
+        y=motion_match(&m,1-owner);
+        assert(x.track.offset==a->pair[move->pair][LEAD].offset);
+        assert(y.track.offset==b->pair[move->pair][RECEIVE].offset);
+        assert(x.frame==45 && y.frame==45);
+    }
+
+    V3 x[JOINTS],y[JOINTS],lock[JOINTS];
+    for (int role=0;role<2;++role) {
+        const Rig *r=role==LEAD?a:b;
+        const Clip clip=role==LEAD?ac:bc;
+        const Clip grip=r->clinch[role==LEAD?other:lead][HOLD_BodyLock][role];
+        const Clip base=r->pair[move->pair][role];
+        joints(r,grip,18.4f,lock);
+        joints(r,clip,0,x);
+        for (int i=0;i<JOINTS;++i) assert(distance(x[i],lock[i])<.001f);
+        joints(r,clip,clip.count-1,x);
+        joints(r,base,base.count-1,y);
+        for (int i=0;i<JOINTS;++i) assert(distance(x[i],y[i])<.001f);
+    }
+    // Check the three contacts through the lift, including mirror selections.
+    for (int i=35;i<=89;++i) {
+        joints(a,ac,i,x);
+        joints(b,bc,i,y);
+        assert(distance(x[6],y[1])<.27f);  // belt
+        assert(distance(x[9],y[3])<.20f);  // head
+        assert(distance(y[9],x[4])<.21f);  // draped arm
+        if (i==36) assert(x[1].y<a->bind[1].y-.20f);
+        if (i==78) assert(y[1].y>y[3].y && y[12].y>2.3f && y[15].y>2.3f);
+    }
+    joints(a,ac,127,x);
+    joints(b,bc,127,y);
+    assert(x[1].y<.21f && y[1].y<.21f);
+}
+
 static void library(void)
 {
     for (int model=0;model<ROSTER_COUNT;++model) {
@@ -196,6 +252,9 @@ static void library(void)
             for (int hold=0;hold<HOLD_COUNT;++hold)
                 for (int role=0;role<2;++role)
                     check_clip(r,r->clinch[partner][hold][role]);
+            for (int role=0;role<2;++role)
+                check_clip(r,r->strong_suplex[partner][role]);
+            suplex_tracks(model,partner);
             grip_tracks(model,partner,false);
             grip_tracks(model,partner,true);
         }

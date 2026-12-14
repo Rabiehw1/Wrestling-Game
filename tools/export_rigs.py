@@ -148,6 +148,9 @@ def export(rig,directory):
         for key,tracks in holds.items():
             for role,t in zip(('Lead','Receive'),tracks):
                 animation(doc,f'{key}_{role}_vs_{opponent.title()}',t,24)
+    for opponent,tracks in rig.strong_suplex.items():
+        for role,t in zip(('Lead','Receive'),tracks):
+            animation(doc,f'StrongVerticalSuplex_{role}_vs_{opponent.title()}',t,60)
     for key,tracks in rig.pairs.items():
         for role,t in zip(('Lead','Receive','GetUp','FollowThrough'),tracks):
             animation(doc,key+'_'+role,t,24 if role in ('Lead','Receive') else (len(t)-1)/.7)

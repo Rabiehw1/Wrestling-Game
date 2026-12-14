@@ -5,6 +5,7 @@
 #include "controls.h"
 #include "fighter.h"
 #include "match.h"
+#include "motion.h"
 #include "roster.h"
 #include "scene.h"
 #include "sound.h"
@@ -278,7 +279,10 @@ static void track_match(Camera *camera,const Match *match,float elapsed)
             const bool high=move->pair==PAIR_HighArc || move->pair==PAIR_ThunderFall ||
                             move->pair==PAIR_VerticalSuplex;
             extra+=high?1.0f:.53f;
-            if (high) aim.y+=.48f*smooth((move->timing.contact-lead->age+10)/25.0f);
+            if (high) {
+                const MoveTiming timing=motion_timing(&match->clinch,move);
+                aim.y+=.48f*smooth((timing.contact-lead->age+10)/25.0f);
+            }
         }
     }
     const V3 from=vadd(aim,v3(1.39f+extra*.18f,1.30f+extra*.25f,3.97f+extra*1.40f));

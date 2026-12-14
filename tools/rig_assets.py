@@ -38,6 +38,7 @@ class Wrestler:
     clips: dict = field(default_factory=dict)
     clinch: dict = field(default_factory=dict)
     pairs: dict = field(default_factory=dict)
+    strong_suplex: dict = field(default_factory=dict)
 
     def influence(self, joints, weights):
         # One extra palette entry per distinct linear blend. Nothing is pruned.

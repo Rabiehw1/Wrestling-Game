@@ -475,6 +475,8 @@ def choreography(roster):
                 rig.pairs[k] = [standard_pair(rig,k,r,guides,basis) for r in range(2)]
         for k in CUSTOM:
             rig.pairs[k] = [new_contact(rig,k,r,rig.clinch[rig.name]) for r in range(2)]
+    from suplex import suplexes
+    suplexes(roster)
     metadata = {}
     for name in roster['blaze'].pairs:
         lead = roster['thunder' if name=='ThunderFall' else 'blaze'].pairs[name][0]
@@ -495,7 +497,11 @@ def choreography(roster):
                 direction = received[-1,HIP,:3]-lead[-1,HIP,:3]
                 heading = np.degrees(np.arctan2(direction[2],direction[0]))
                 tracks.append(follow_through(rig,name,tracks[0],heading))
-            for track in tracks[:2]:
+            roles = tracks[:2]
+            if name=='VerticalSuplex':
+                for pair in rig.strong_suplex.values():
+                    roles.extend(pair)
+            for track in roles:
                 joints,_ = forward(track,rig.bind)
                 bounds.append(joints[:,[1,3]][:,:,[0,2]].reshape(-1,2))
         points = np.vstack(bounds)
