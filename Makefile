@@ -45,7 +45,12 @@ $(TINY3D_GEN)/rsp/rsp_tiny3d.h: $(TINY3D_OVERLAYS)
 	mv "$@.tmp" "$@"
 endif
 
-$(BUILD_DIR)/wrestling-game.dfs: $(SPRITES) $(SAMPLES) $(N64_MKDFS_ROOT)/roster.bin
+# 2026-12-18: ship the Tiny3D MIT notice inside the ROM filesystem.
+$(N64_MKDFS_ROOT)/tiny3d-license.txt: third_party/tiny3d/LICENSE
+	@mkdir -p $(dir $@)
+	cp "$<" "$@"
+
+$(BUILD_DIR)/wrestling-game.dfs: $(N64_MKDFS_ROOT)/tiny3d-license.txt $(SPRITES) $(SAMPLES) $(N64_MKDFS_ROOT)/roster.bin
 
 $(N64_MKDFS_ROOT)/roster.bin: assets/roster.bin
 	@mkdir -p $(dir $@)

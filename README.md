@@ -76,3 +76,9 @@ Relampago uses the supplied jab and recoil animations.
 ### Blaze and Thunder
 
 Blaze enters to Brush Fire and uses High Arc in a strong front grapple. Thunder enters to Rolling Thunder and uses Thunder Fall.
+
+## Credits
+
+The renderer uses [Tiny3D](https://github.com/HailToDodongo/tiny3d) by Max Bebök. See the [MIT license](third_party/tiny3d/LICENSE) and [revision and local changes](third_party/tiny3d/README.md). The Nintendo 64 toolchain and runtime come from [libdragon](https://github.com/DragonMinded/libdragon) and its contributors.
+
+As of 2026-12-18 the ROM includes the Tiny3D license as `tiny3d-license.txt` in its DragonFS filesystem.
