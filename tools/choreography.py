@@ -10,6 +10,7 @@ import re
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from movesets import CUSTOM
 from rig_assets import ASSETS, NAMES, PARENTS
 
 JOINTS = len(NAMES)
@@ -266,7 +267,6 @@ SEATED = ('SeatSnap','SnapToss','KneeFold')
 UPRIGHT = ('BodyBlow','ShortForearm','CollarSnap','TieKnee','ArmWrench',
            'CircuitBreaker','LightningJab','CornerBackHit')
 SIGNATURES = {'HighArc':(612,712,0), 'ThunderFall':(168,251,1)}
-CUSTOM = {'ArmWrench':(14,7),'CircuitBreaker':(20,10),'LightningJab':(19,9),'CornerBackHit':(22,11)}
 OMIT = ('QuickTie','PowerTie','CountHold','Cover','BackRise','ProneRise','TiePressure')
 
 

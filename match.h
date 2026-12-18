@@ -46,6 +46,7 @@ typedef struct {
     PairId pair;
     MoveTiming timing;
     Landing landing;
+    unsigned contact_frame; // inclusive, zero-based key in both paired tracks
 } Move;
 
 extern const PairDef pair_defs[PAIR_COUNT];
@@ -64,6 +65,7 @@ typedef struct {
     bool held;
     // A throw's get-up is part of the animation. There are no ground inputs.
     Landing landing;
+    unsigned contact_frame; // inclusive, zero-based key in both paired tracks
     PairId recovery;
     int rise;
 } Wrestler;

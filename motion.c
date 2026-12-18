@@ -31,16 +31,7 @@ static float pair_frame(const Wrestler *actor)
 {
     const Move *move = &moves[actor->move];
     const float last = pair_defs[move->pair].frames - 1;
-    float contact = fminf(last, roundf(move->timing.contact * .4f));
-    switch (move->pair) {
-    case PAIR_HighArc: contact = 70; break;
-    case PAIR_ThunderFall: contact = 57; break;
-    case PAIR_HipToss: contact = 25; break;
-    case PAIR_BackDrop: contact = 37; break;
-    case PAIR_Cradle: contact = 23; break;
-    default: break;
-    }
-    return timed(last,contact,move->timing,actor->age);
+    return timed(last,move->contact_frame,move->timing,actor->age);
 }
 
 Motion motion_match(const Match *m, int actor)

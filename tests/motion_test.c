@@ -311,6 +311,15 @@ static void role_selection(void)
             a->age=moves[move].timing.contact;
             Motion lead=motion_match(&m,0),receive=motion_match(&m,1);
             assert(lead.frame==receive.frame && lead.frame<lead.track.count);
+            assert(lead.frame==moves[move].contact_frame);
+            // Skip rendering the impact tick on a second pass.
+            a->age--;
+            Motion before=motion_match(&m,0);
+            assert(before.frame<lead.frame && before.frame==motion_match(&m,1).frame);
+            a->age+=2;
+            Motion after=motion_match(&m,0);
+            assert(after.frame>=lead.frame && after.frame==motion_match(&m,1).frame);
+            if (lead.frame<lead.track.count-1) assert(after.frame>lead.frame);
             assert(lead.track.offset==r->pair[moves[move].pair][LEAD].offset);
             assert(receive.track.offset==rigs[m.lineup[1]].pair[moves[move].pair][RECEIVE].offset);
         }

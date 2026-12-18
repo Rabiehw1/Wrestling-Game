@@ -58,29 +58,59 @@ def enum(prefix, values, typename):
     return "typedef enum { " + ", ".join(names) + " } " + typename + ";"
 
 
-def definition(action, actions):
-    clip = CORNER_CLIPS.get(action, action)
-    take = actions[clip]
-    if clip in REFINED:
+CUSTOM = {'ArmWrench':(14,7),'CircuitBreaker':(20,10),'LightningJab':(19,9),'CornerBackHit':(22,11)}
+
+# Native follow-ups retain their original recovery durations in simulation ticks.
+# Offset the three custom strikes from nearest-tick playback to preserve gameplay.
+FOLLOW_UPS = {
+    "SNAPDOWN": ("Snapdown", "ScoopDrop", 102, "ON_BACK", 0),
+    "ARM_WRENCH": ("Arm wrench", "ArmWrench", 32, "UPRIGHT", -2),
+    "LEG_SWEEP": ("Leg sweep", "Trip", 78, "ON_BACK", 0),
+    "BODY_SLAM": ("Body slam", "DrivingSlam", 108, "ON_BACK", 0),
+    "SHOULDER_THROW": ("Shoulder throw", "HipToss", 121, "ON_BACK", 0),
+    "LEG_DROP": ("Leg trip", "Sweep", 78, "ON_BACK", 0),
+    "CIRCUIT_BREAKER": ("Circuit Breaker", "CircuitBreaker", 48, "UPRIGHT", 1),
+    "FURNACE_DROP": ("Furnace Drop", "ScoopDrop", 102, "ON_BACK", 0),
+    "LIGHTNING_JAB": ("Lightning Jab", "LightningJab", 44, "UPRIGHT", -1),
+}
+
+
+def definition(action, actions, lengths):
+    native = FOLLOW_UPS.get(action)
+    clip = native[1] if native else CORNER_CLIPS.get(action, action)
+    if clip in CUSTOM:
+        frames, contact = CUSTOM[clip]
+    elif clip in REFINED:
         contact, frames = REFINED[clip]
     else:
+        take = actions[clip]
         beat = re.search(r"(?:contact|land|kneel|escape) (\d+)", take["events"])
         if not beat:
             raise ValueError(f"missing impact for {action}")
         contact, frames = int(beat[1]), int(take["frames"])
-    if not 0 < contact < frames:
+    if not 0 < contact < frames or frames > lengths[clip]:
         raise ValueError(f"invalid timing for {action}")
-    end = take["states"].split(">")[-1].split("+")[-1].strip()
-    landing = {"FaceDown": "FACE_DOWN", "Back": "ON_BACK", "Cradle": "ON_BACK",
-               "Kneeling": "SEATED", "Seated": "SEATED"}.get(end, "UPRIGHT")
-    label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", action)
-    pair = "PAIR_" + clip
-    pose = "ANIM_RECORDED"
-    timing = "{%d, %d}" % ((contact * 60 + 12) // 24, (frames * 60 + 12) // 24)
-    return f'    [CAT_{action}] = {{"{label}", {pose}, {pair}, {timing}, {landing}}},'
+    if native:
+        label, _, duration, landing, offset = native
+        code = action
+    else:
+        code = "CAT_" + action
+        end = actions[clip]["states"].split(">")[-1].split("+")[-1].strip()
+        landing = {"FaceDown": "FACE_DOWN", "Back": "ON_BACK", "Cradle": "ON_BACK",
+                   "Kneeling": "SEATED", "Seated": "SEATED"}.get(end, "UPRIGHT")
+        label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", action)
+        duration = (frames * 60 + 12) // 24
+        offset = 0
+    tick = (contact * 60 + 12) // 24 + offset
+    if not 0 < tick < duration:
+        raise ValueError(f"invalid contact tick for {action}")
+    timing = "{%d, %d}" % (tick, duration)
+    return f'    [{code}] = {{"{label}", ANIM_RECORDED, PAIR_{clip}, {timing}, {landing}, {contact}}},'
 
 
 def compile_tables(root):
+    pairs = (root.parent / "assets/pairs.inc").read_text()
+    lengths = {name: int(n) for name, n in re.findall(r"^PAIR\((\w+),(\d+),", pairs, re.M)}
     slots = read(root / "slots.csv", "id")
     bindings = {}
     for slot, row in slots.items():
@@ -119,7 +149,7 @@ def compile_tables(root):
         tables.append("    },")
     tables.append("};")
     return {"move_types.h": header, "move_ids.inc": [f"    {x}," for x in catalog.values()],
-            "move_sets.inc": tables, "move_defs.inc": [definition(a, actions) for a in catalog]}
+            "move_sets.inc": tables, "move_defs.inc": [definition(a, actions, lengths) for a in (*FOLLOW_UPS, *catalog)]}
 
 
 if __name__ == "__main__":

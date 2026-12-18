@@ -66,6 +66,7 @@ HOST_CC ?= cc
 UNIT_TEST := $(BUILD_DIR)/match-test$(if $(filter Windows_NT,$(OS)),.exe)
 MOTION_TEST := $(BUILD_DIR)/motion-test$(if $(filter Windows_NT,$(OS)),.exe)
 test: $(UNIT_TEST) $(MOTION_TEST)
+	$(PYTHON) tests/check_moves.py
 	./$(UNIT_TEST)
 	./$(MOTION_TEST)
 

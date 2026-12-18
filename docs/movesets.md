@@ -30,6 +30,18 @@ The [slot list](../moves/slots.csv), [action catalog](../moves/actions.csv) and 
 
 To change a move, find the slot in the table and change its action in the wrestler's CSV. The generator reads the model-to-profile mapping in [roster.csv](../moves/roster.csv). It emits a direct lookup by model, hold context and command. Both the on-screen choices and input handling use that lookup.
 
-The original native move names are defined in [moves.c](../moves.c). Other moves reference the [action catalog](../moves/actions.csv). A few corner moves share recorded throws or strikes. Corner Invert uses the trip animation and returns both players to standing. Cradle ends at the roll. Neither leads to a new match state.
+The original native follow-ups are defined in [movesets.py](../tools/movesets.py). Other moves reference the [action catalog](../moves/actions.csv). A few corner moves share recorded throws or strikes. Corner Invert uses the trip animation and returns both players to standing. Cradle ends at the roll. Neither leads to a new match state.
 
 To start an independent profile, run `python3 tools/movesets.py new blaze nova`. Register its model in the roster and supply the corresponding art and presentation before selecting it in the game.
+
+## Timing a throw
+
+Frames start at zero. Contact includes the named frame. For a recorded pair,
+edit the event in actions.csv or its replacement in REFINED for a recut take.
+CUSTOM supplies the key for procedurally authored clips. Run `make test` to
+regenerate the tables. The generator checks the take against assets/pairs.inc
+and converts 24 Hz keys to the nearest 60 Hz tick, rounding ties up. Native
+follow-ups keep their recovery lengths and strike offsets. Both roles sample
+the owner's age, even when rendering skips the impact. The simulation emits
+the hit once on the contact tick. The strong suplex includes its separately
+baked 60 Hz transfer. Rebuild that bank when changing its take.
